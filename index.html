@@ -111,7 +111,12 @@ const COLORS={red:"#C91A2B",blue:"#1E5AA8",yellow:"#F5C518",green:"#2E9E4B",whit
 const CADJ={red:"roten",blue:"blauen",yellow:"gelben",green:"grünen",white:"weißen",black:"schwarzen",orange:"orangen",gray:"grauen",brown:"braunen",tan:"beigen",pink:"rosa"};
 const RGB={red:[201,26,43],blue:[30,90,168],yellow:[245,197,24],green:[46,158,75],white:[240,240,240],black:[42,45,49],orange:[242,140,40],gray:[160,165,169],brown:[107,63,35],tan:[217,187,123],pink:[224,127,176]};
 const TYPES=["2x2","2x4","1x2","1x4","2x6","1x6"];
-const tkey=(w,d,c)=>Math.min(w,d)+"x"+Math.max(w,d)+"-"+c;
+const KPRE={b:"",p:"P",t:"T"};
+const tname=(w,d,k="b")=>KPRE[k]+Math.min(w,d)+"x"+Math.max(w,d);
+const tkey=(w,d,c,k="b")=>tname(w,d,k)+"-"+c;
+function parseType(t){const k=t[0]==="P"?"p":t[0]==="T"?"t":"b";const[a,b]=t.replace(/^[PT]/,"").split("x").map(Number);return{k,a,b};}
+const KH={b:1,p:1/3,t:1/3};
+const KWORD={b:"Stein",p:"Platte",t:"Fliese"};
 
 /* Bauideen: Schichten von unten nach oben; jeder Stein [x, y, Breite, Tiefe, Farbe] in Noppen */
 const MODELS=[
@@ -139,6 +144,19 @@ const MODELS=[
    [[0,0,6,1,"red"],[0,1,1,2,"red"],[5,1,1,2,"red"],[0,3,6,1,"red"]],
    [[0,0,6,2,"blue"],[0,2,6,2,"blue"]],
    [[0,1,6,2,"blue"]]]},
+ {id:"flitzer",name:"Flitzer",layers:[
+   [[0,0,2,1,"black"],[0,3,2,1,"black"],[4,0,2,1,"black"],[4,3,2,1,"black"]],
+   [[0,0,6,2,"gray","p"],[0,2,6,2,"gray","p"]],
+   [[0,0,2,4,"blue"],[2,0,1,4,"blue"],[3,0,1,4,"white"],[4,0,2,4,"blue"]],
+   [[2,0,2,4,"blue","p"],[5,0,1,4,"yellow","t"]],
+   [[2,0,2,4,"white","t"]]]},
+ {id:"baum",name:"Baum",layers:[
+   [[1,1,2,2,"brown"]],[[1,1,2,2,"brown"]],
+   [[0,0,4,4,"green","p"]],[[0,1,4,2,"green"]],[[1,0,2,4,"green","p"]],[[1,1,2,2,"green"]]]},
+ {id:"bruecke",name:"Brücke",layers:[
+   [[0,0,2,4,"gray"],[6,0,2,4,"gray"]],[[0,0,2,4,"gray"],[6,0,2,4,"gray"]],
+   [[0,0,8,2,"black","p"],[0,2,8,2,"black","p"]],
+   [[0,0,4,1,"red"],[4,0,4,1,"red"],[0,3,4,1,"red"],[4,3,4,1,"red"],[2,1,2,1,"white","t"],[5,2,2,1,"white","t"]]]},
  {id:"burg",name:"Burgturm",layers:[
    [[0,0,4,1,"gray"],[0,3,4,1,"gray"],[0,1,1,2,"gray"],[3,1,1,2,"gray"]],
    [[0,0,1,4,"gray"],[3,0,1,4,"gray"],[1,0,2,1,"gray"],[1,3,2,1,"gray"]],
@@ -146,10 +164,12 @@ const MODELS=[
    [[0,0,2,1,"gray"],[3,0,1,2,"gray"],[2,3,2,1,"gray"],[0,2,1,2,"gray"]]]},
 ];
 MODELS.forEach(m=>{
-  m.steps=m.layers.flatMap((L,z)=>L.map(b=>({x:b[0],y:b[1],w:b[2],d:b[3],c:b[4],z})).sort((a,b)=>(a.x+a.y)-(b.x+b.y)));
-  m.need={};m.steps.forEach(s=>{const k=tkey(s.w,s.d,s.c);m.need[k]=(m.need[k]||0)+1});});
+  let z=0;m.steps=[];
+  m.layers.forEach(L=>{const row=L.map(b=>{const k=b[5]||"b";return{x:b[0],y:b[1],w:b[2],d:b[3],c:b[4],k,h:KH[k],flat:k==="t",z}});
+    m.steps.push(...row.sort((a,b)=>(a.x+a.y)-(b.x+b.y)));z+=Math.max(...row.map(r=>r.h));});
+  m.need={};m.steps.forEach(s=>{const k=tkey(s.w,s.d,s.c,s.k);m.need[k]=(m.need[k]||0)+1});});
 
-const SAMPLE={"1x2-black":4,"2x6-red":2,"2x4-red":4,"1x4-red":1,"1x4-white":1,"1x2-red":8,"1x6-red":3,"1x2-white":1,"2x6-blue":2,"2x2-red":2,"2x4-white":2,"2x2-white":2,"2x2-blue":1,"2x4-yellow":2,"2x6-yellow":1,"2x2-yellow":2,"1x2-orange":1,"2x4-green":2,"2x2-green":2,"1x4-gray":6,"1x2-gray":6};
+const SAMPLE={"1x2-black":4,"2x6-red":2,"2x4-red":4,"1x4-red":1,"1x4-white":1,"1x2-red":8,"1x6-red":3,"1x2-white":1,"2x6-blue":2,"2x2-red":2,"2x4-white":2,"2x2-white":2,"2x2-blue":1,"2x4-yellow":2,"2x6-yellow":1,"2x2-yellow":2,"1x2-orange":1,"2x4-green":2,"2x2-green":2,"1x4-gray":6,"1x2-gray":6,"P2x6-gray":2,"1x4-blue":1,"P2x4-blue":1,"T1x4-yellow":1,"T2x4-white":1,"2x2-brown":2,"P4x4-green":1,"P2x4-green":1};
 const STORE="steinchen-inv2";
 
 /* Beispiel-Sets mit ausgedachtem Inhalt (echte Sets kommen später aus Rebrickable) */
@@ -179,12 +199,13 @@ async function loadRealSet(nr){
     for(const p of page.results){if(p.is_spare)continue;
       const t=brickType(p.part),c=colorOf(p.color);
       if(t&&c){const k=t+"-"+c;parts[k]=(parts[k]||0)+p.quantity}
-      else{other+=p.quantity;const g=t?"durchsichtige Steine":partGroup(p.part.name||"");skipped[g]=(skipped[g]||0)+p.quantity;}}
+      else{other+=p.quantity;const g=t?"durchsichtige Teile":partGroup(p.part.name||"");skipped[g]=(skipped[g]||0)+p.quantity;}}
     url=page.next;}
   return {id:info.set_num,name:info.name,year:info.year,img:info.set_img_url||"",parts,other,skipped,real:true};}
 /* Normaler Stein = Name genau "Brick A x B" (z. B. "Brick 1 x 3"); sonst bekannte Teilenummer */
-function brickType(part){const m=(part.name||"").match(/^Brick (\d+) x (\d+)$/);
-  if(m){const a=+m[1],b=+m[2];return Math.min(a,b)+"x"+Math.max(a,b)}
+function brickType(part){const n=part.name||"";
+  const m=n.match(/^(Brick|Plate|Tile)(?: Special)? (\d+) x (\d+)\b(?!\s*x)(.*)$/);
+  if(m&&!/round|corner|curved|modified|hinge|wedge/i.test(m[4]))return tname(+m[2],+m[3],m[1]==="Brick"?"b":m[1]==="Plate"?"p":"t");
   return PARTMAP[(part.part_num.match(/^\d+/)||[""])[0]]||null;}
 /* Lego-Farben auf kindgerechte Grundfarben abbilden (Dunkelrot -> rot, Sandgrün -> grün …); durchsichtige Teile nicht */
 function colorOf(col){if(COLMAP[col.id])return COLMAP[col.id];const n=(col.name||"").toLowerCase();
@@ -240,7 +261,8 @@ function iso(bricks,opt={}){
     if(b.hl){const[ax,ay]=P(x+w/2,y+d/2,z+h);arrow=`<g class="bob"><polygon points="${ax-11},${ay-34} ${ax+11},${ay-34} ${ax},${ay-14}" fill="#F28C28" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></g>`}
   }
   return s+arrow+"</svg>";}
-function brickIcon(type,c,h=60){const[a,b]=type.split("x").map(Number);return iso([{x:0,y:0,z:0,w:b,d:a,c}],{U:14,h,label:`${CADJ[c]} Stein ${a} mal ${b}`});}
+function brickIcon(type,c,h=60){const{k,a,b}=parseType(type);return iso([{x:0,y:0,z:0,w:b,d:a,c,h:KH[k],flat:k==="t"}],{U:14,h,label:`${KWORD[k]} ${a} mal ${b}, ${CNAME(c)}`});}
+const CNAME=c=>CADJ[c].replace(/en$/,"");
 function modelSVG(m,upto=m.steps.length,hl=-1){
   const bricks=m.steps.map((b,i)=>i<upto?{...b,o:1,hl:i===hl}:null).filter(Boolean);
   return iso(bricks,{bounds:m.steps,plate:true,label:m.name});}
@@ -267,9 +289,10 @@ function render(){const V=document.getElementById("view");document.getElementByI
    document.getElementById("demo").onclick=()=>{inv={...SAMPLE};isSample=true;save();speak("Fertig! Schau dir deine Steine an.");go("box")};}
  }
  else if(state.view==="box"){
-  const keys=Object.keys(inv).filter(k=>inv[k]>0).sort((a,b)=>a.split("-")[1].localeCompare(b.split("-")[1])||a.localeCompare(b));
+  const ord=t=>"bpt".indexOf(parseType(t).k);
+  const keys=Object.keys(inv).filter(k=>inv[k]>0).sort((a,b)=>{const[ta,ca]=a.split("-"),[tb,cb]=b.split("-");return ord(ta)-ord(tb)||ca.localeCompare(cb)||ta.localeCompare(tb)});
   V.innerHTML=`<h1>Meine Steine</h1><p class="sub">${total()} Steine${isSample?" (Beispiel)":""}. Mit + und − kannst du korrigieren.</p>
-   <div class="grid">${keys.map(k=>{const[t,c]=k.split("-");return `<div class="tile">${brickIcon(t,c,64)}<span class="size">${t.replace("x","×")}</span><div class="count">${inv[k]}</div>
+   <div class="grid">${keys.map(k=>{const[t,c]=k.split("-");return `<div class="tile">${brickIcon(t,c,64)}<span class="size">${(({k,a,b})=>(k==="b"?"":KWORD[k]+" ")+a+"×"+b)(parseType(t))}</span><div class="count">${inv[k]}</div>
     <div class="steppers"><button class="round" data-k="${k}" data-d="-1" aria-label="einen weniger">−</button><button class="round" data-k="${k}" data-d="1" aria-label="einen mehr">+</button></div></div>`}).join("")}</div>
    <button class="brickbtn" style="background:var(--blue);--c:var(--blue)" id="tosets">+ Lego-Set hinzufügen</button>
    <button class="brickbtn big" style="background:var(--green);--c:var(--green)" id="tobuild">Los, bauen!</button>`;
@@ -284,7 +307,7 @@ function render(){const V=document.getElementById("view");document.getElementByI
    <div class="grid">${sorted.map(m=>{const n=missingOf(m).reduce((a,b)=>a+b[1],0);
     return `<button class="model ${n?"locked":""}" data-id="${m.id}">${modelSVG(m)}<span class="name">${m.name}</span><span class="pcs">${m.steps.length} Steine</span>
      <span class="badge ${n?"miss":"ok"}" aria-label="${n?n+" Steine fehlen":"alles da"}">${n?"−"+n:"✓"}</span></button>`}).join("")}</div>
-   <p class="parents"><b>Für Eltern:</b> Die Modelle haben 7 bis 16 Steine und werden Stein für Stein gebaut. Sie sind danach sortiert, wie viele Steine fehlen. Die orange Zahl zeigt die fehlenden Steine.</p>`;
+   <p class="parents"><b>Für Eltern:</b> Die Modelle haben 6 bis 18 Teile (Steine, Platten und Fliesen) und werden Teil für Teil gebaut. Sie sind danach sortiert, wie viele Steine fehlen. Die orange Zahl zeigt die fehlenden Steine.</p>`;
   V.querySelectorAll(".model").forEach(b=>b.onclick=()=>{state.model=MODELS.find(m=>m.id===b.dataset.id);state.step=0;render();
    const n=missingOf(state.model).length;speak(state.model.name+(n?". Dir fehlen ein paar Steine.":". Los geht's!"))});
  }
@@ -292,7 +315,7 @@ function render(){const V=document.getElementById("view");document.getElementByI
 
 function setPic(s){if(s.img)return `<img src="${s.img}" alt="${s.name}" style="width:100%;height:150px;object-fit:contain" onerror="this.replaceWith(document.createTextNode(''))">`;
   if(!Object.keys(s.parts).length)return `<svg viewBox="0 0 10 10"></svg>`;const top=Object.entries(s.parts).sort((a,b)=>b[1]-a[1]).slice(0,4);
-  return iso(top.map(([k],i)=>{const[t,c]=k.split("-");const[a,b]=t.split("x").map(Number);return{x:i%2,y:0,z:i,w:b,d:a,c}}),{U:14,label:s.name});}
+  let z=0;return iso(top.map(([key],i)=>{const[t,c]=key.split("-");const{k,a,b}=parseType(t);const r={x:i%2,y:0,z,w:b,d:a,c,h:KH[k],flat:k==="t"};z+=KH[k];return r}),{U:14,label:s.name});}
 function doAdd(s){addSet(s,1);toast(`${s.name}: ${setCount(s)} Steine dazu!`);speak(`Super! ${setCount(s)} neue Steine aus dem ${s.name}.`);render();}
 function renderSets(V){
   V.innerHTML=`<h1>Sets hinzufügen</h1><p class="sub">Tipp auf ein Set. Alle Steine aus der Packung kommen in deine Sammlung.</p>
@@ -335,6 +358,10 @@ function renderSets(V){
         :"Die Set-Daten konnten nicht geladen werden. Bitte prüf die Internetverbindung und versuch es noch einmal.");}};
 }
 
+function sayBrick(b){const adj=CADJ[b.c],fem=adj==="rosa"?"rosa":adj.replace(/n$/,"");
+  if(b.k==="t")return "Nimm eine glatte "+fem+" Fliese";
+  if(b.k==="p")return "Nimm eine flache "+fem+" Platte mit "+(b.w*b.d)+" Noppen";
+  return "Nimm einen "+adj+" Stein mit "+(b.w*b.d)+" Noppen";}
 function renderSteps(V){const m=state.model,mi=missingOf(m),i=state.step,N=m.steps.length;
  if(i===0&&mi.length&&!state.ignoreMissing){
   V.innerHTML=`<h1>${m.name}</h1><div class="panel stage">${modelSVG(m)}</div>
@@ -348,16 +375,16 @@ function renderSteps(V){const m=state.model,mi=missingOf(m),i=state.step,N=m.ste
   V.innerHTML=`<h1>Super gemacht!</h1><p class="sub">Dein ${m.name} ist fertig.</p><div class="panel stage">${modelSVG(m)}</div>
    <button class="brickbtn big" style="background:var(--green);--c:var(--green)" id="again">Noch was bauen</button>`;
   document.getElementById("again").onclick=()=>go("build");confetti();speak("Super gemacht! Dein "+m.name+" ist fertig!");return;}
- const b=m.steps[i],t=Math.min(b.w,b.d)+"x"+Math.max(b.w,b.d);
+ const b=m.steps[i],t=tname(b.w,b.d,b.k);
  V.innerHTML=`<h1>${m.name}</h1>
   <div class="dots" aria-label="Schritt ${i+1} von ${N}">${m.steps.map((_,j)=>`<i class="${j<=i?"on":""}"></i>`).join("")}</div>
   <div class="panel stage">${modelSVG(m,i+1,i)}</div>
   <p class="sub" style="text-align:center">Schritt ${i+1} von ${N}</p>
-  <div class="need">Nimm: ${brickIcon(t,b.c,56)} <span>${b.w*b.d} Noppen</span></div>`;
+  <div class="need">Nimm: ${brickIcon(t,b.c,56)} <span>${b.k==="t"?"glatt, ohne Noppen":(b.k==="p"?"flach, ":"")+b.w*b.d+" Noppen"}</span></div>`;
  setBar(`<button class="brickbtn" style="background:var(--soft);--c:var(--soft)" id="prev">◀ Zurück</button>
   <button class="brickbtn fwd" style="background:var(--green);--c:var(--green)" id="next">${i===N-1?"Fertig ✓":"Weiter ▶"}</button>`);
  document.getElementById("prev").onclick=()=>{if(i===0){state.model=null;state.ignoreMissing=false}else state.step--;render()};
- document.getElementById("next").onclick=()=>{state.step++;render();const nb=m.steps[state.step];if(nb)speak("Nimm einen "+CADJ[nb.c]+" Stein mit "+(nb.w*nb.d)+" Noppen")};
+ document.getElementById("next").onclick=()=>{state.step++;render();const nb=m.steps[state.step];if(nb)speak(sayBrick(nb))};
 }
 
 function confetti(){if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;const d=document.createElement("div");d.className="confetti";
