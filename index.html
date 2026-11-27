@@ -107,9 +107,9 @@ nav button[aria-current="page"]{background:var(--sky);color:var(--ink)}
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 
 <script>
-const COLORS={red:"#C91A2B",blue:"#1E5AA8",yellow:"#F5C518",green:"#2E9E4B",white:"#F2F3F2",black:"#2A2D31",orange:"#F28C28",gray:"#A0A5A9"};
-const CADJ={red:"roten",blue:"blauen",yellow:"gelben",green:"grünen",white:"weißen",black:"schwarzen",orange:"orangen",gray:"grauen"};
-const RGB={red:[201,26,43],blue:[30,90,168],yellow:[245,197,24],green:[46,158,75],white:[240,240,240],black:[42,45,49],orange:[242,140,40],gray:[160,165,169]};
+const COLORS={red:"#C91A2B",blue:"#1E5AA8",yellow:"#F5C518",green:"#2E9E4B",white:"#F2F3F2",black:"#2A2D31",orange:"#F28C28",gray:"#A0A5A9",brown:"#6B3F23",tan:"#D9BB7B",pink:"#E07FB0"};
+const CADJ={red:"roten",blue:"blauen",yellow:"gelben",green:"grünen",white:"weißen",black:"schwarzen",orange:"orangen",gray:"grauen",brown:"braunen",tan:"beigen",pink:"rosa"};
+const RGB={red:[201,26,43],blue:[30,90,168],yellow:[245,197,24],green:[46,158,75],white:[240,240,240],black:[42,45,49],orange:[242,140,40],gray:[160,165,169],brown:[107,63,35],tan:[217,187,123],pink:[224,127,176]};
 const TYPES=["2x2","2x4","1x2","1x4","2x6","1x6"];
 const tkey=(w,d,c)=>Math.min(w,d)+"x"+Math.max(w,d)+"-"+c;
 
@@ -174,11 +174,29 @@ async function loadRealSet(nr){
   const num=/-\d+$/.test(nr)?nr:nr+"-1";
   const info=await rbGet(`${RB}/sets/${encodeURIComponent(num)}/`);
   const parts={};let other=0,url=`${RB}/sets/${encodeURIComponent(num)}/parts/?page_size=1000&inc_minifig_parts=1`;
+  const skipped={};
   while(url){const page=await rbGet(url);
-    for(const p of page.results){if(p.is_spare)continue;const base=(p.part.part_num.match(/^\d+/)||[""])[0];
-      const t=PARTMAP[base],c=COLMAP[p.color.id];if(t&&c){const k=t+"-"+c;parts[k]=(parts[k]||0)+p.quantity}else other+=p.quantity;}
+    for(const p of page.results){if(p.is_spare)continue;
+      const t=brickType(p.part),c=colorOf(p.color);
+      if(t&&c){const k=t+"-"+c;parts[k]=(parts[k]||0)+p.quantity}
+      else{other+=p.quantity;const g=t?"durchsichtige Steine":partGroup(p.part.name||"");skipped[g]=(skipped[g]||0)+p.quantity;}}
     url=page.next;}
-  return {id:info.set_num,name:info.name,year:info.year,img:info.set_img_url||"",parts,other,real:true};}
+  return {id:info.set_num,name:info.name,year:info.year,img:info.set_img_url||"",parts,other,skipped,real:true};}
+/* Normaler Stein = Name genau "Brick A x B" (z. B. "Brick 1 x 3"); sonst bekannte Teilenummer */
+function brickType(part){const m=(part.name||"").match(/^Brick (\d+) x (\d+)$/);
+  if(m){const a=+m[1],b=+m[2];return Math.min(a,b)+"x"+Math.max(a,b)}
+  return PARTMAP[(part.part_num.match(/^\d+/)||[""])[0]]||null;}
+/* Lego-Farben auf kindgerechte Grundfarben abbilden (Dunkelrot -> rot, Sandgrün -> grün …); durchsichtige Teile nicht */
+function colorOf(col){if(COLMAP[col.id])return COLMAP[col.id];const n=(col.name||"").toLowerCase();
+  if(/trans|glitter|chrome|opal/.test(n))return null;
+  const rules=[[/brown/,"brown"],[/\btan\b|nougat|flesh|beige/,"tan"],[/orange/,"orange"],[/red\b|^red/,"red"],[/pink|purple|magenta|lavender|violet/,"pink"],
+    [/yellow|gold/,"yellow"],[/green|lime|olive/,"green"],[/blue|azure|turquoise|teal/,"blue"],[/gr[ae]y|silver/,"gray"],[/black/,"black"],[/white/,"white"]];
+  for(const[r,c]of rules)if(r.test(n))return c;return null;}
+function partGroup(name){
+  if(/minifig|^torso|^legs|^hips|^head/i.test(name))return "Figurenteile";
+  if(/^plate/i.test(name))return "Platten";if(/^tile/i.test(name))return "Fliesen";
+  if(/^slope|^wedge/i.test(name))return "Schrägen";if(/^brick/i.test(name))return "Spezialsteine";
+  if(/^technic/i.test(name))return "Technik-Teile";return "Sonstige Teile";}
 const SETSTORE="steinchen-sets";
 let mySets=(()=>{try{return JSON.parse(localStorage.getItem(SETSTORE)||"{}")||{}}catch(e){return {}}})();
 function saveSets(){try{localStorage.setItem(SETSTORE,JSON.stringify(mySets))}catch(e){}}
@@ -279,6 +297,7 @@ function doAdd(s){addSet(s,1);toast(`${s.name}: ${setCount(s)} Steine dazu!`);sp
 function renderSets(V){
   V.innerHTML=`<h1>Sets hinzufügen</h1><p class="sub">Tipp auf ein Set. Alle Steine aus der Packung kommen in deine Sammlung.</p>
    <div class="grid">${allSets().map(s=>{const n=mySets[s.id]||0;return `<div class="model">${setPic(s)}<span class="name">${s.name}</span><span class="pcs">${setCount(s)} passende Steine · Nr. ${s.id}${s.real?"":" (Beispiel)"}</span>
+     ${s.real&&s.other?`<span class="pcs" style="text-align:center">Noch nicht nutzbar: ${Object.entries(s.skipped||{}).sort((a,b)=>b[1]-a[1]).map(([g,n])=>n+" "+g).join(", ")||s.other+" andere Teile"}</span>`:""}
      ${n?`<span class="badge ok" aria-label="${n} mal in deiner Sammlung">${n}×</span>`:""}
      <button class="brickbtn" style="background:var(--blue);--c:var(--blue);width:100%;font-size:20px;padding:16px 10px 12px" data-add="${s.id}">+ Hinzufügen</button>
      ${n?`<button class="linkbtn" data-rm="${s.id}">Wieder entfernen</button>`:""}</div>`}).join("")}</div>
@@ -307,6 +326,7 @@ function renderSets(V){
     const demo=SETS.find(x=>x.id===nr);if(demo)return doAdd(demo);
     const btn=sf.querySelector("button");btn.disabled=true;msg("Ich suche das Set …");
     try{const s=await loadRealSet(nr.toLowerCase());
+      const prev=realSets.find(x=>x.id===s.id);if(prev)while(mySets[prev.id])addSet(prev,-1);
       realSets=[s,...realSets.filter(x=>x.id!==s.id)];saveReal();doAdd(s);
       msg(`„${s.name}“ (${s.year}): ${setCount(s)} passende Steine dazu, ${s.other} andere Teile.`+(setCount(s)?"":" Dieses Set hat keine normalen Steine, die die App schon kennt."));}
     catch(err){btn.disabled=false;
