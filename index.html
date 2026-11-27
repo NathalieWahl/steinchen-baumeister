@@ -157,6 +157,28 @@ const MODELS=[
    [[0,0,2,4,"gray"],[6,0,2,4,"gray"]],[[0,0,2,4,"gray"],[6,0,2,4,"gray"]],
    [[0,0,8,2,"black","p"],[0,2,8,2,"black","p"]],
    [[0,0,4,1,"red"],[4,0,4,1,"red"],[0,3,4,1,"red"],[4,3,4,1,"red"],[2,1,2,1,"white","t"],[5,2,2,1,"white","t"]]]},
+ {id:"ampel",name:"Ampel",layers:[
+   [[0,0,2,2,"gray","p"]],[[0,0,1,1,"black"]],[[0,0,1,1,"black"]],[[0,0,1,1,"black"]],
+   [[0,0,1,1,"green"]],[[0,0,1,1,"yellow"]],[[0,0,1,1,"red"]],[[0,0,1,1,"black","t"]]]},
+ {id:"bank",name:"Parkbank",layers:[
+   [[0,0,1,2,"gray"],[3,0,1,2,"gray"]],[[0,0,4,2,"brown","p"]],[[0,0,4,1,"brown"]],[[0,0,4,1,"brown","t"]]]},
+ {id:"hund",name:"Hund",layers:[
+   [[0,0,1,1,"brown"],[0,1,1,1,"brown"],[3,0,1,1,"brown"],[3,1,1,1,"brown"]],
+   [[0,0,4,2,"brown"]],
+   [[0,0,1,1,"brown"],[3,0,2,2,"brown"]],
+   [[3,0,1,1,"black","p"],[3,1,1,1,"black","p"]]]},
+ {id:"garage",name:"Garage",layers:[
+   [[0,0,4,4,"gray","p"]],
+   [[0,0,4,1,"white"],[0,1,1,3,"white"],[3,1,1,3,"white"]],
+   [[0,0,1,4,"white"],[3,0,1,4,"white"],[1,0,2,1,"white"]],
+   [[0,0,4,4,"red","p"]]]},
+ {id:"feuerwehr",name:"Feuerwehrhaus",layers:[
+   [[0,0,6,4,"gray","p"]],
+   [[0,0,6,1,"red"],[0,1,1,3,"red"],[5,1,1,3,"red"]],
+   [[0,0,1,4,"red"],[5,0,1,4,"red"],[1,0,4,1,"red"]],
+   [[0,0,6,1,"red"],[0,1,1,3,"red"],[5,1,1,3,"red"]],
+   [[0,0,6,4,"black","p"]],
+   [[1,3,4,1,"yellow","t"]]]},
  {id:"burg",name:"Burgturm",layers:[
    [[0,0,4,1,"gray"],[0,3,4,1,"gray"],[0,1,1,2,"gray"],[3,1,1,2,"gray"]],
    [[0,0,1,4,"gray"],[3,0,1,4,"gray"],[1,0,2,1,"gray"],[1,3,2,1,"gray"]],
@@ -169,7 +191,7 @@ MODELS.forEach(m=>{
     m.steps.push(...row.sort((a,b)=>(a.x+a.y)-(b.x+b.y)));z+=Math.max(...row.map(r=>r.h));});
   m.need={};m.steps.forEach(s=>{const k=tkey(s.w,s.d,s.c,s.k);m.need[k]=(m.need[k]||0)+1});});
 
-const SAMPLE={"1x2-black":4,"2x6-red":2,"2x4-red":4,"1x4-red":1,"1x4-white":1,"1x2-red":8,"1x6-red":3,"1x2-white":1,"2x6-blue":2,"2x2-red":2,"2x4-white":2,"2x2-white":2,"2x2-blue":1,"2x4-yellow":2,"2x6-yellow":1,"2x2-yellow":2,"1x2-orange":1,"2x4-green":2,"2x2-green":2,"1x4-gray":6,"1x2-gray":6,"P2x6-gray":2,"1x4-blue":1,"P2x4-blue":1,"T1x4-yellow":1,"T2x4-white":1,"2x2-brown":2,"P4x4-green":1,"P2x4-green":1};
+const SAMPLE={"1x2-black":4,"2x6-red":2,"2x4-red":4,"1x4-red":1,"1x4-white":1,"1x2-red":8,"1x6-red":3,"1x2-white":1,"2x6-blue":2,"2x2-red":2,"2x4-white":2,"2x2-white":2,"2x2-blue":1,"2x4-yellow":2,"2x6-yellow":1,"2x2-yellow":2,"1x2-orange":1,"2x4-green":2,"2x2-green":2,"1x4-gray":6,"1x2-gray":6,"P2x6-gray":2,"1x4-blue":1,"P2x4-blue":1,"T1x4-yellow":1,"T2x4-white":1,"2x2-brown":2,"P4x4-green":1,"P2x4-green":1,"P2x4-brown":1,"1x4-brown":1,"T1x4-brown":1,"P2x2-gray":1,"1x1-black":3,"1x1-green":1,"1x1-yellow":1,"1x1-red":1,"T1x1-black":1};
 const STORE="steinchen-inv2";
 
 /* Beispiel-Sets mit ausgedachtem Inhalt (echte Sets kommen später aus Rebrickable) */
@@ -182,7 +204,7 @@ const SETS=[
 /* Echte Sets aus Rebrickable: Lego-Teilenummern und Farb-IDs auf die Steinsorten der App abbilden */
 const PARTMAP={"3004":"1x2","3010":"1x4","3009":"1x6","3003":"2x2","3001":"2x4","2456":"2x6"};
 const COLMAP={0:"black",1:"blue",2:"green",10:"green",4:"red",14:"yellow",15:"white",25:"orange",7:"gray",8:"gray",71:"gray",72:"gray"};
-const APPVERSION="5";
+const APPVERSION="6";
 const RB="https://rebrickable.com/api/v3/lego";
 const KEYSTORE="steinchen-rbkey",REALSTORE="steinchen-realsets";
 let rbKey=(()=>{try{return localStorage.getItem(KEYSTORE)||""}catch(e){return ""}})();
@@ -309,7 +331,7 @@ function render(){const V=document.getElementById("view");document.getElementByI
    <div class="grid">${sorted.map(m=>{const n=missingOf(m).reduce((a,b)=>a+b[1],0);
     return `<button class="model ${n?"locked":""}" data-id="${m.id}">${modelSVG(m)}<span class="name">${m.name}</span><span class="pcs">${m.steps.length} Steine</span>
      <span class="badge ${n?"miss":"ok"}" aria-label="${n?n+" Steine fehlen":"alles da"}">${n?"−"+n:"✓"}</span></button>`}).join("")}</div>
-   <p class="parents"><b>Für Eltern:</b> Die Modelle haben 6 bis 18 Teile (Steine, Platten und Fliesen) und werden Teil für Teil gebaut. Sie sind danach sortiert, wie viele Steine fehlen. Die orange Zahl zeigt die fehlenden Steine.</p>`;
+   <p class="parents"><b>Für Eltern:</b> Die Modelle haben 4 bis 18 Teile (Steine, Platten und Fliesen) und werden Teil für Teil gebaut. Sie sind danach sortiert, wie viele Steine fehlen. Die orange Zahl zeigt die fehlenden Steine.</p>`;
   V.querySelectorAll(".model").forEach(b=>b.onclick=()=>{state.model=MODELS.find(m=>m.id===b.dataset.id);state.step=0;render();
    const n=missingOf(state.model).length;speak(state.model.name+(n?". Dir fehlen ein paar Steine.":". Los geht's!"))});
  }
