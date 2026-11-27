@@ -233,7 +233,7 @@ const SETS=[
 /* Echte Sets aus Rebrickable: Lego-Teilenummern und Farb-IDs auf die Steinsorten der App abbilden */
 const PARTMAP={"3004":"1x2","3010":"1x4","3009":"1x6","3003":"2x2","3001":"2x4","2456":"2x6"};
 const COLMAP={0:"black",1:"blue",2:"green",10:"green",4:"red",14:"yellow",15:"white",25:"orange",7:"gray",8:"gray",71:"gray",72:"gray"};
-const APPVERSION="8";
+const APPVERSION="9";
 const RB="https://rebrickable.com/api/v3/lego";
 const KEYSTORE="steinchen-rbkey",REALSTORE="steinchen-realsets";
 let rbKey=(()=>{try{return localStorage.getItem(KEYSTORE)||""}catch(e){return ""}})();
@@ -381,10 +381,20 @@ function render(){const V=document.getElementById("view");document.getElementByI
   const ord=t=>"bptswaf".indexOf(parseType(t).k);
   const keys=Object.keys(inv).filter(k=>inv[k]>0).sort((a,b)=>{const[ta,ca]=a.split("-"),[tb,cb]=b.split("-");return ord(ta)-ord(tb)||ca.localeCompare(cb)||ta.localeCompare(tb)});
   V.innerHTML=`<h1>Meine Steine</h1><p class="sub">${total()} Steine${isSample?" (Beispiel)":""}. Mit + und − kannst du korrigieren.</p>
+   ${keys.length?"":`<p class="need">Noch keine Steine. Füge ein Lego-Set hinzu oder scanne deine Steine.</p>`}
    <div class="grid">${keys.map(k=>{const[t,c]=k.split("-");return `<div class="tile">${brickIcon(t,c,64)}<span class="size">${(({k,a,b,H})=>"waf".includes(k)?KWORD[k]:(k==="b"?(H>1?"hoch ":""):KWORD[k]+" ")+a+"×"+b+(H>1?"×"+H:""))(parseType(t))}</span><div class="count">${inv[k]}</div>
     <div class="steppers"><button class="round" data-k="${k}" data-d="-1" aria-label="einen weniger">−</button><button class="round" data-k="${k}" data-d="1" aria-label="einen mehr">+</button></div></div>`}).join("")}</div>
    <button class="brickbtn" style="background:var(--blue);--c:var(--blue)" id="tosets">+ Lego-Set hinzufügen</button>
-   <button class="brickbtn big" style="background:var(--green);--c:var(--green)" id="tobuild">Los, bauen!</button>`;
+   <button class="brickbtn big" style="background:var(--green);--c:var(--green)" id="tobuild">Los, bauen!</button>
+   <div class="parents"><b>Für Eltern:</b> Hier kannst du die Sammlung komplett leeren, z. B. um mit euren echten Sets neu anzufangen. Der Rebrickable-Schlüssel bleibt gespeichert.
+    <div id="resetbox" style="margin-top:10px">${state.confirmReset
+     ?`<p style="margin:0 0 8px;color:var(--ink);font-weight:800">Wirklich alle ${total()} Steine und alle hinzugefügten Sets löschen?</p>
+       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="brickbtn" style="background:var(--red);--c:var(--red);font-size:18px;padding:12px 16px 10px" id="resetyes">Ja, alles löschen</button>
+       <button class="brickbtn" style="background:var(--soft);--c:var(--soft);font-size:18px;padding:12px 16px 10px" id="resetno">Abbrechen</button></div>`
+     :`<button class="linkbtn" id="resetask">Sammlung leeren</button>`}</div></div>`;
+  const ra=document.getElementById("resetask");if(ra)ra.onclick=()=>{state.confirmReset=true;render();document.getElementById("resetbox").scrollIntoView({block:"center"})};
+  const rn=document.getElementById("resetno");if(rn)rn.onclick=()=>{state.confirmReset=false;render()};
+  const ry=document.getElementById("resetyes");if(ry)ry.onclick=()=>{inv={};mySets={};isSample=false;state.confirmReset=false;save();saveSets();toast("Sammlung geleert");render()};
   document.getElementById("tosets").onclick=()=>go("sets");
   V.querySelectorAll(".round").forEach(b=>b.onclick=()=>{const k=b.dataset.k;inv[k]=Math.max(0,(inv[k]||0)+ +b.dataset.d);save();render()});
   document.getElementById("tobuild").onclick=()=>go("build");
