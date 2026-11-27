@@ -182,6 +182,7 @@ const SETS=[
 /* Echte Sets aus Rebrickable: Lego-Teilenummern und Farb-IDs auf die Steinsorten der App abbilden */
 const PARTMAP={"3004":"1x2","3010":"1x4","3009":"1x6","3003":"2x2","3001":"2x4","2456":"2x6"};
 const COLMAP={0:"black",1:"blue",2:"green",10:"green",4:"red",14:"yellow",15:"white",25:"orange",7:"gray",8:"gray",71:"gray",72:"gray"};
+const APPVERSION="5";
 const RB="https://rebrickable.com/api/v3/lego";
 const KEYSTORE="steinchen-rbkey",REALSTORE="steinchen-realsets";
 let rbKey=(()=>{try{return localStorage.getItem(KEYSTORE)||""}catch(e){return ""}})();
@@ -194,14 +195,15 @@ async function loadRealSet(nr){
   const num=/-\d+$/.test(nr)?nr:nr+"-1";
   const info=await rbGet(`${RB}/sets/${encodeURIComponent(num)}/`);
   const parts={};let other=0,url=`${RB}/sets/${encodeURIComponent(num)}/parts/?page_size=1000&inc_minifig_parts=1`;
-  const skipped={};
+  const skipped={},unk={};
   while(url){const page=await rbGet(url);
     for(const p of page.results){if(p.is_spare)continue;
       const t=brickType(p.part),c=colorOf(p.color);
       if(t&&c){const k=t+"-"+c;parts[k]=(parts[k]||0)+p.quantity}
-      else{other+=p.quantity;const g=t?"durchsichtige Teile":partGroup(p.part.name||"");skipped[g]=(skipped[g]||0)+p.quantity;}}
+      else{other+=p.quantity;const g=t?"durchsichtige Teile":partGroup(p.part.name||"");skipped[g]=(skipped[g]||0)+p.quantity;
+        const u=(p.part.name||p.part.part_num)+" · "+(p.color.name||p.color.id);unk[u]=(unk[u]||0)+p.quantity;}}
     url=page.next;}
-  return {id:info.set_num,name:info.name,year:info.year,img:info.set_img_url||"",parts,other,skipped,real:true};}
+  return {id:info.set_num,name:info.name,year:info.year,img:info.set_img_url||"",parts,other,skipped,unk,real:true};}
 /* Normaler Stein = Name genau "Brick A x B" (z. B. "Brick 1 x 3"); sonst bekannte Teilenummer */
 function brickType(part){const n=part.name||"";
   const m=n.match(/^(Brick|Plate|Tile)(?: Special)? (\d+) x (\d+)\b(?!\s*x)(.*)$/);
@@ -327,12 +329,15 @@ function renderSets(V){
    <div class="parents"><b>Für Eltern: echtes Lego-Set hinzufügen</b>
     ${rbKey?`<form id="setform" class="setform"><input id="setnr" placeholder="Set-Nummer, z. B. 10698" autocomplete="off" aria-label="Set-Nummer" inputmode="numeric"><button class="brickbtn" style="background:var(--soft);--c:var(--soft)" type="submit">Suchen</button></form>
     <p id="setmsg" aria-live="polite"></p>
-    Die Nummer steht vorne auf der Packung und auf der Bauanleitung. Die App übernimmt die normalen Steine (1×2 bis 2×6) aus der Stückliste. Platten, Schrägen, Figuren und Sonderteile zählt sie als „andere Teile“, die beim Bauen noch nicht genutzt werden.
+    Die Nummer steht vorne auf der Packung und auf der Bauanleitung. Die App übernimmt Steine, Platten und Fliesen aus der Stückliste. Runde und gebogene Teile, Schrägen, Räder, Scheiben und Figuren zählt sie als „andere Teile“, die beim Bauen noch nicht genutzt werden.
     <br><button class="linkbtn" id="chgkey">Rebrickable-Schlüssel ändern</button>`
     :`<p style="margin:6px 0">Einmal einrichten: Die Set-Daten kommen aus der kostenlosen Datenbank <b>rebrickable.com</b>. Dort einloggen, unter <i>Settings → API</i> einen Schlüssel erzeugen und hier einfügen. Der Schlüssel bleibt nur auf diesem Gerät gespeichert.</p>
     <form id="keyform" class="setform"><input id="keyin" placeholder="API-Schlüssel einfügen" autocomplete="off" aria-label="Rebrickable API-Schlüssel"><button class="brickbtn" style="background:var(--soft);--c:var(--soft)" type="submit">Speichern</button></form>
     <p id="setmsg" aria-live="polite"></p>`}
-    <p style="margin:8px 0 0">Die vier Beispiel-Sets haben ausgedachten Inhalt. Beim Entfernen eines Sets werden seine Steine wieder abgezogen.</p></div>`;
+    ${realSets.filter(x=>x.unk&&Object.keys(x.unk).length).map(x=>`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;color:var(--ink)">Nicht übernommene Teile in „${x.name}“ anzeigen</summary>
+      <ul style="margin:6px 0 0;padding-left:20px;user-select:text">${Object.entries(x.unk).sort((a,b)=>b[1]-a[1]).map(([n,q])=>`<li>${q}× ${n.replace(/</g,"&lt;")}</li>`).join("")}</ul></details>`).join("")}
+    <p style="margin:8px 0 0">Die vier Beispiel-Sets haben ausgedachten Inhalt. Beim Entfernen eines Sets werden seine Steine wieder abgezogen.</p>
+    <p style="margin:8px 0 0;font-size:12px">App-Version ${APPVERSION}</p></div>`;
   setBar(`<button class="brickbtn" style="background:var(--soft);--c:var(--soft)" id="back">◀ Zurück zu meinen Steinen</button>`);
   document.getElementById("back").onclick=()=>go("box");
   V.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>doAdd(allSets().find(s=>s.id===b.dataset.add)));
