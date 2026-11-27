@@ -223,17 +223,11 @@ MODELS.forEach(m=>{
 const SAMPLE={"1x2-black":4,"2x6-red":2,"2x4-red":4,"1x4-red":1,"1x4-white":1,"1x2-red":8,"1x6-red":3,"1x2-white":1,"2x6-blue":2,"2x2-red":2,"2x4-white":2,"2x2-white":2,"2x2-blue":1,"2x4-yellow":2,"2x6-yellow":1,"2x2-yellow":2,"1x2-orange":1,"2x4-green":2,"2x2-green":2,"1x4-gray":6,"1x2-gray":6,"P2x6-gray":2,"1x4-blue":1,"P2x4-blue":1,"T1x4-yellow":1,"T2x4-white":1,"2x2-brown":2,"P4x4-green":1,"P2x4-green":1,"P2x4-brown":1,"1x4-brown":1,"T1x4-brown":1,"P2x2-gray":1,"1x1-black":3,"1x1-green":1,"1x1-yellow":1,"1x1-red":1,"T1x1-black":1,"RAD-black":4,"ACH-gray":2,"P2x6-red":1,"2x2-black":1,"S2x2-red":1};
 const STORE="steinchen-inv2";
 
-/* Beispiel-Sets mit ausgedachtem Inhalt (echte Sets kommen später aus Rebrickable) */
-const SETS=[
- {id:"D101",name:"Bunte Kiste",parts:{"2x4-red":2,"2x4-blue":2,"2x4-yellow":2,"2x4-green":2,"2x2-red":2,"2x2-blue":2,"2x2-white":2,"1x2-black":4}},
- {id:"D102",name:"Haus-Paket",parts:{"1x2-red":6,"1x6-red":2,"2x6-blue":2,"1x2-white":2,"1x4-red":2}},
- {id:"D103",name:"Ritter-Paket",parts:{"1x2-gray":8,"1x4-gray":4,"2x4-gray":2,"1x2-red":2}},
- {id:"D104",name:"Tier-Eimer",parts:{"2x4-yellow":2,"2x6-yellow":1,"2x2-yellow":2,"1x2-orange":2,"2x2-white":2,"2x4-green":2,"2x2-green":2}},
-];
+const SETS=[];
 /* Echte Sets aus Rebrickable: Lego-Teilenummern und Farb-IDs auf die Steinsorten der App abbilden */
 const PARTMAP={"3004":"1x2","3010":"1x4","3009":"1x6","3003":"2x2","3001":"2x4","2456":"2x6"};
 const COLMAP={0:"black",1:"blue",2:"green",10:"green",4:"red",14:"yellow",15:"white",25:"orange",7:"gray",8:"gray",71:"gray",72:"gray"};
-const APPVERSION="9";
+const APPVERSION="10";
 const RB="https://rebrickable.com/api/v3/lego";
 const KEYSTORE="steinchen-rbkey",REALSTORE="steinchen-realsets";
 let rbKey=(()=>{try{return localStorage.getItem(KEYSTORE)||""}catch(e){return ""}})();
@@ -417,8 +411,9 @@ function setPic(s){const normal=Object.fromEntries(Object.entries(s.parts).filte
   let z=0;return iso(top.map(([key],i)=>{const[t,c]=key.split("-");const{k,a,b,H}=parseType(t);const r={x:i%2,y:0,z,w:b,d:a,c,k,dir:"+y",h:typeH(k,H),flat:k==="t"};z+=r.h;return r}),{U:14,label:s.name});}
 function doAdd(s){addSet(s,1);toast(`${s.name}: ${setCount(s)} Steine dazu!`);speak(`Super! ${setCount(s)} neue Steine aus dem ${s.name}.`);render();}
 function renderSets(V){
-  V.innerHTML=`<h1>Sets hinzufügen</h1><p class="sub">Tipp auf ein Set. Alle Steine aus der Packung kommen in deine Sammlung.</p>
-   <div class="grid">${allSets().map(s=>{const n=mySets[s.id]||0;return `<div class="model">${setPic(s)}<span class="name">${s.name}</span><span class="pcs">${setCount(s)} passende Steine · Nr. ${s.id}${s.real?"":" (Beispiel)"}</span>
+  V.innerHTML=`<h1>Sets hinzufügen</h1><p class="sub">Hier siehst du eure Lego-Sets. Neue Sets fügen Eltern unten mit der Set-Nummer hinzu.</p>
+   ${allSets().length?"":`<p class="need">Noch keine Sets. Gib unten die Nummer von der Packung ein.</p>`}
+   <div class="grid">${allSets().map(s=>{const n=mySets[s.id]||0;return `<div class="model">${setPic(s)}<span class="name">${s.name}</span><span class="pcs">${setCount(s)} passende Steine · Nr. ${s.id}</span>
      ${s.real&&s.other?`<span class="pcs" style="text-align:center">Noch nicht nutzbar: ${Object.entries(s.skipped||{}).sort((a,b)=>b[1]-a[1]).map(([g,n])=>n+" "+g).join(", ")||s.other+" andere Teile"}</span>`:""}
      ${n?`<span class="badge ok" aria-label="${n} mal in deiner Sammlung">${n}×</span>`:""}
      <button class="brickbtn" style="background:var(--blue);--c:var(--blue);width:100%;font-size:20px;padding:16px 10px 12px" data-add="${s.id}">+ Hinzufügen</button>
@@ -433,7 +428,7 @@ function renderSets(V){
     <p id="setmsg" aria-live="polite"></p>`}
     ${realSets.filter(x=>x.unk&&Object.keys(x.unk).length).map(x=>`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;color:var(--ink)">Nicht übernommene Teile in „${x.name}“ anzeigen</summary>
       <ul style="margin:6px 0 0;padding-left:20px;user-select:text">${Object.entries(x.unk).sort((a,b)=>b[1]-a[1]).map(([n,q])=>`<li>${q}× ${n.replace(/</g,"&lt;")}</li>`).join("")}</ul></details>`).join("")}
-    <p style="margin:8px 0 0">Die vier Beispiel-Sets haben ausgedachten Inhalt. Beim Entfernen eines Sets werden seine Steine wieder abgezogen.</p>
+    <p style="margin:8px 0 0">Beim Entfernen eines Sets werden seine Steine wieder abgezogen.</p>
     <p style="margin:8px 0 0;font-size:12px">App-Version ${APPVERSION}</p></div>`;
   setBar(`<button class="brickbtn" style="background:var(--soft);--c:var(--soft)" id="back">◀ Zurück zu meinen Steinen</button>`);
   document.getElementById("back").onclick=()=>go("box");
