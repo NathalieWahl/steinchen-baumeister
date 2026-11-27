@@ -107,16 +107,19 @@ nav button[aria-current="page"]{background:var(--sky);color:var(--ink)}
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 
 <script>
-const COLORS={red:"#C91A2B",blue:"#1E5AA8",yellow:"#F5C518",green:"#2E9E4B",white:"#F2F3F2",black:"#2A2D31",orange:"#F28C28",gray:"#A0A5A9",brown:"#6B3F23",tan:"#D9BB7B",pink:"#E07FB0"};
-const CADJ={red:"roten",blue:"blauen",yellow:"gelben",green:"grünen",white:"weißen",black:"schwarzen",orange:"orangen",gray:"grauen",brown:"braunen",tan:"beigen",pink:"rosa"};
+const COLORS={red:"#C91A2B",blue:"#1E5AA8",yellow:"#F5C518",green:"#2E9E4B",white:"#F2F3F2",black:"#2A2D31",orange:"#F28C28",gray:"#A0A5A9",brown:"#6B3F23",tan:"#D9BB7B",pink:"#E07FB0",glass:"#B9DDEB"};
+const CADJ={red:"roten",blue:"blauen",yellow:"gelben",green:"grünen",white:"weißen",black:"schwarzen",orange:"orangen",gray:"grauen",brown:"braunen",tan:"beigen",pink:"rosa",glass:"durchsichtigen"};
 const RGB={red:[201,26,43],blue:[30,90,168],yellow:[245,197,24],green:[46,158,75],white:[240,240,240],black:[42,45,49],orange:[242,140,40],gray:[160,165,169],brown:[107,63,35],tan:[217,187,123],pink:[224,127,176]};
 const TYPES=["2x2","2x4","1x2","1x4","2x6","1x6"];
-const KPRE={b:"",p:"P",t:"T"};
-const tname=(w,d,k="b")=>KPRE[k]+Math.min(w,d)+"x"+Math.max(w,d);
-const tkey=(w,d,c,k="b")=>tname(w,d,k)+"-"+c;
-function parseType(t){const k=t[0]==="P"?"p":t[0]==="T"?"t":"b";const[a,b]=t.replace(/^[PT]/,"").split("x").map(Number);return{k,a,b};}
-const KH={b:1,p:1/3,t:1/3};
-const KWORD={b:"Stein",p:"Platte",t:"Fliese"};
+const KPRE={b:"",p:"P",t:"T",s:"S"};
+/* Typ-Namen: "2x4" Stein, "1x4x3" hoher Stein, "P2x4" Platte, "T1x2" Fliese, "S2x4" Schräge (Lauflänge x Breite) */
+const tname=(w,d,k="b",H=1)=>KPRE[k]+Math.min(w,d)+"x"+Math.max(w,d)+(k==="b"&&H>1?"x"+H:"");
+const tkey=(w,d,c,k="b",H=1)=>tname(w,d,k,H)+"-"+c;
+function parseType(t){const k=t[0]==="P"?"p":t[0]==="T"?"t":t[0]==="S"?"s":"b";const[a,b,H]=t.replace(/^[PTS]/,"").split("x").map(Number);return{k,a,b,H:H||1};}
+const typeH=(k,H=1)=>k==="b"?H:k==="s"?1:1/3;
+const KH={b:1,p:1/3,t:1/3,s:1};
+const KWORD={b:"Stein",p:"Platte",t:"Fliese",s:"Schräge"};
+function stepType(st){if(st.k==="s"){const run=/y/.test(st.dir)?st.d:st.w,wid=/y/.test(st.dir)?st.w:st.d;return "S"+run+"x"+wid}return tname(st.w,st.d,st.k,st.H);}
 
 /* Bauideen: Schichten von unten nach oben; jeder Stein [x, y, Breite, Tiefe, Farbe] in Noppen */
 const MODELS=[
@@ -179,6 +182,16 @@ const MODELS=[
    [[0,0,6,1,"red"],[0,1,1,3,"red"],[5,1,1,3,"red"]],
    [[0,0,6,4,"black","p"]],
    [[1,3,4,1,"yellow","t"]]]},
+ {id:"haeuschen",name:"Häuschen",layers:[
+   [[0,0,4,1,"white"],[0,1,1,2,"white"],[3,1,1,2,"white"],[0,3,1,1,"white"],[3,3,1,1,"white"]],
+   [[0,0,1,4,"white"],[3,0,1,4,"white"],[1,0,2,1,"white"]],
+   [[0,0,4,1,"white"],[0,1,1,2,"white"],[3,1,1,2,"glass"],[0,3,4,1,"white"]],
+   [[0,0,4,2,"red","s","-y"],[0,2,4,2,"red","s","+y"]]]},
+ {id:"carport",name:"Carport",layers:[
+   [[0,0,6,4,"gray","p"]],
+   [[0,0,1,4,"red","b",3],[5,0,1,4,"red","b",3]],
+   [[0,0,6,4,"black","p"]],
+   [[1,0,4,2,"gray","s","-y"],[1,2,4,2,"gray","s","+y"]]]},
  {id:"burg",name:"Burgturm",layers:[
    [[0,0,4,1,"gray"],[0,3,4,1,"gray"],[0,1,1,2,"gray"],[3,1,1,2,"gray"]],
    [[0,0,1,4,"gray"],[3,0,1,4,"gray"],[1,0,2,1,"gray"],[1,3,2,1,"gray"]],
@@ -187,9 +200,9 @@ const MODELS=[
 ];
 MODELS.forEach(m=>{
   let z=0;m.steps=[];
-  m.layers.forEach(L=>{const row=L.map(b=>{const k=b[5]||"b";return{x:b[0],y:b[1],w:b[2],d:b[3],c:b[4],k,h:KH[k],flat:k==="t",z}});
+  m.layers.forEach(L=>{const row=L.map(b=>{const k=b[5]||"b",H=k==="b"?(b[6]||1):1;return{x:b[0],y:b[1],w:b[2],d:b[3],c:b[4],k,H,dir:k==="s"?b[6]:undefined,h:typeH(k,H),flat:k==="t",z}});
     m.steps.push(...row.sort((a,b)=>(a.x+a.y)-(b.x+b.y)));z+=Math.max(...row.map(r=>r.h));});
-  m.need={};m.steps.forEach(s=>{const k=tkey(s.w,s.d,s.c,s.k);m.need[k]=(m.need[k]||0)+1});});
+  m.need={};m.steps.forEach(s=>{const k=stepType(s)+"-"+s.c;m.need[k]=(m.need[k]||0)+1});});
 
 const SAMPLE={"1x2-black":4,"2x6-red":2,"2x4-red":4,"1x4-red":1,"1x4-white":1,"1x2-red":8,"1x6-red":3,"1x2-white":1,"2x6-blue":2,"2x2-red":2,"2x4-white":2,"2x2-white":2,"2x2-blue":1,"2x4-yellow":2,"2x6-yellow":1,"2x2-yellow":2,"1x2-orange":1,"2x4-green":2,"2x2-green":2,"1x4-gray":6,"1x2-gray":6,"P2x6-gray":2,"1x4-blue":1,"P2x4-blue":1,"T1x4-yellow":1,"T2x4-white":1,"2x2-brown":2,"P4x4-green":1,"P2x4-green":1,"P2x4-brown":1,"1x4-brown":1,"T1x4-brown":1,"P2x2-gray":1,"1x1-black":3,"1x1-green":1,"1x1-yellow":1,"1x1-red":1,"T1x1-black":1};
 const STORE="steinchen-inv2";
@@ -204,7 +217,7 @@ const SETS=[
 /* Echte Sets aus Rebrickable: Lego-Teilenummern und Farb-IDs auf die Steinsorten der App abbilden */
 const PARTMAP={"3004":"1x2","3010":"1x4","3009":"1x6","3003":"2x2","3001":"2x4","2456":"2x6"};
 const COLMAP={0:"black",1:"blue",2:"green",10:"green",4:"red",14:"yellow",15:"white",25:"orange",7:"gray",8:"gray",71:"gray",72:"gray"};
-const APPVERSION="6";
+const APPVERSION="7";
 const RB="https://rebrickable.com/api/v3/lego";
 const KEYSTORE="steinchen-rbkey",REALSTORE="steinchen-realsets";
 let rbKey=(()=>{try{return localStorage.getItem(KEYSTORE)||""}catch(e){return ""}})();
@@ -222,18 +235,23 @@ async function loadRealSet(nr){
     for(const p of page.results){if(p.is_spare)continue;
       const t=brickType(p.part),c=colorOf(p.color);
       if(t&&c){const k=t+"-"+c;parts[k]=(parts[k]||0)+p.quantity}
-      else{other+=p.quantity;const g=t?"durchsichtige Teile":partGroup(p.part.name||"");skipped[g]=(skipped[g]||0)+p.quantity;
+      else{other+=p.quantity;const g=t?"Teile in Sonderfarben":partGroup(p.part.name||"");skipped[g]=(skipped[g]||0)+p.quantity;
         const u=(p.part.name||p.part.part_num)+" · "+(p.color.name||p.color.id);unk[u]=(unk[u]||0)+p.quantity;}}
     url=page.next;}
   return {id:info.set_num,name:info.name,year:info.year,img:info.set_img_url||"",parts,other,skipped,unk,real:true};}
 /* Normaler Stein = Name genau "Brick A x B" (z. B. "Brick 1 x 3"); sonst bekannte Teilenummer */
 function brickType(part){const n=part.name||"";
-  const m=n.match(/^(Brick|Plate|Tile)(?: Special)? (\d+) x (\d+)\b(?!\s*x)(.*)$/);
-  if(m&&!/round|corner|curved|modified|hinge|wedge/i.test(m[4]))return tname(+m[2],+m[3],m[1]==="Brick"?"b":m[1]==="Plate"?"p":"t");
+  if(/^Brick Round 1 x 1\b(?!\s*x)/.test(n))return "1x1";
+  if(/^Plate Round 1 x 1\b(?!\s*x)/.test(n))return "P1x1";
+  const sl=n.match(/^(?:Brick Sloped|Slope) (\d+)°? (\d+) x (\d+)\b(?: x [\d\/]+)?(.*)$/);
+  if(sl&&+sl[2]>=2&&!/inverted|double|triple|curved|corner|concave|convex|cutout/i.test(sl[4]))return "S"+sl[2]+"x"+sl[3];
+  const m=n.match(/^(Brick|Plate|Tile)(?: Special)? (\d+) x (\d+)\b(?: x (\d+)\b)?(?!\s*[x\/])(.*)$/);
+  if(m&&!/round|corner|curved|modified|hinge|wedge/i.test(m[5])){const k=m[1]==="Brick"?"b":m[1]==="Plate"?"p":"t";if(m[4]&&k!=="b")return null;return tname(+m[2],+m[3],k,+(m[4]||1));}
   return PARTMAP[(part.part_num.match(/^\d+/)||[""])[0]]||null;}
 /* Lego-Farben auf kindgerechte Grundfarben abbilden (Dunkelrot -> rot, Sandgrün -> grün …); durchsichtige Teile nicht */
 function colorOf(col){if(COLMAP[col.id])return COLMAP[col.id];const n=(col.name||"").toLowerCase();
-  if(/trans|glitter|chrome|opal/.test(n))return null;
+  if(/glitter|chrome|opal/.test(n))return null;
+  if(/trans/.test(n)&&/clear|light blue|bluish|black|smoke/.test(n))return "glass";
   const rules=[[/brown/,"brown"],[/\btan\b|nougat|flesh|beige/,"tan"],[/orange/,"orange"],[/red\b|^red/,"red"],[/pink|purple|magenta|lavender|violet/,"pink"],
     [/yellow|gold/,"yellow"],[/green|lime|olive/,"green"],[/blue|azure|turquoise|teal/,"blue"],[/gr[ae]y|silver/,"gray"],[/black/,"black"],[/white/,"white"]];
   for(const[r,c]of rules)if(r.test(n))return c;return null;}
@@ -275,17 +293,36 @@ function iso(bricks,opt={}){
     const {x,y,z,w,d}=b,h=b.h||1,col=COLORS[b.c]||b.c;
     const edge=b.hl?"#1B2A41":(b.c==="white"?"#8F9BA8":shade(col,.62)),sw=b.hl?2.4:1;
     s+=`<g opacity="${b.o??1}">`;
+    if(b.k==="s")s+=slopeSVG(b,P,col,edge,sw,U,SH);else{
     s+=`<polygon points="${pts([P(x,y+d,z+h),P(x+w,y+d,z+h),P(x+w,y+d,z),P(x,y+d,z)])}" fill="${shade(col,.7)}" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="round"/>`;
     s+=`<polygon points="${pts([P(x+w,y,z+h),P(x+w,y+d,z+h),P(x+w,y+d,z),P(x+w,y,z)])}" fill="${shade(col,.85)}" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="round"/>`;
     s+=`<polygon points="${pts([P(x,y,z+h),P(x+w,y,z+h),P(x+w,y+d,z+h),P(x,y+d,z+h)])}" fill="${col}" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="round"/>`;
     if(!b.flat){const rx=.3*U*1.22,ry=.3*U*.707,studs=[];for(let i=0;i<w;i++)for(let j=0;j<d;j++)studs.push([i,j]);
       studs.sort((a,c)=>(a[0]+a[1])-(c[0]+c[1])).forEach(([i,j])=>{const[cx,cy]=P(x+i+.5,y+j+.5,z+h);const sc=shade(col,.78);
         s+=`<rect x="${(cx-rx).toFixed(1)}" y="${(cy-SH).toFixed(1)}" width="${(2*rx).toFixed(1)}" height="${SH.toFixed(1)}" fill="${sc}"/><ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${sc}"/><ellipse cx="${cx.toFixed(1)}" cy="${(cy-SH).toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${shade(col,1.04>1?1:1)}" stroke="${b.c==="white"?"#B7C0CA":shade(col,.7)}" stroke-width=".8"/>`});}
+    }
     s+="</g>";
     if(b.hl){const[ax,ay]=P(x+w/2,y+d/2,z+h);arrow=`<g class="bob"><polygon points="${ax-11},${ay-34} ${ax+11},${ay-34} ${ax},${ay-14}" fill="#F28C28" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></g>`}
   }
   return s+arrow+"</svg>";}
-function brickIcon(type,c,h=60){const{k,a,b}=parseType(type);return iso([{x:0,y:0,z:0,w:b,d:a,c,h:KH[k],flat:k==="t"}],{U:14,h,label:`${KWORD[k]} ${a} mal ${b}, ${CNAME(c)}`});}
+function brickIcon(type,c,h=60){const{k,a,b,H}=parseType(type);
+  const br=k==="s"?{x:0,y:0,z:0,w:b,d:a,c,k,dir:"+y",h:1}:{x:0,y:0,z:0,w:b,d:a,c,k,h:typeH(k,H),flat:k==="t"};
+  return iso([br],{U:14,h,label:`${KWORD[k]} ${a} mal ${b}, ${CNAME(c)}`});}
+/* Schräge als konvexes Prisma: oben 1 Noppe flach, dann abfallend bis Plattenhöhe. Sichtbare Flächen per Normalen-Test. */
+function slopeSVG(b,P,col,edge,sw,U,SH){
+  const ys=/y/.test(b.dir),R=ys?b.d:b.w,W=ys?b.w:b.d,hl=1/3,neg=b.dir[0]==="-";
+  const toW=(u,v,zz)=>{let X,Y;if(ys){X=b.x+v;Y=neg?b.y+b.d-u:b.y+u}else{Y=b.y+v;X=neg?b.x+b.w-u:b.x+u}return P(X,Y,b.z+zz)};
+  const nW=(nu,nv,nz)=>ys?[nv,neg?-nu:nu,nz]:[neg?-nu:nu,nv,nz];
+  const A=[0,0,0],B=[0,W,0],C=[R,W,0],D=[R,0,0],E=[0,0,1],F=[0,W,1],G=[1,W,1],Hh=[1,0,1],I=[R,0,hl],J=[R,W,hl];
+  const faces=[[[A,B,F,E],[-1,0,0]],[[D,C,J,I],[1,0,0]],[[E,F,G,Hh],[0,0,1]],[[Hh,G,J,I],[(1-hl)/(R-1),0,1]],[[A,E,Hh,I,D],[0,-1,0]],[[B,F,G,J,C],[0,1,0]]];
+  let out="";
+  for(const[poly,n]of faces){const[nx,ny,nz]=nW(...n);if(nx+ny+nz*.833<=0.001)continue;
+    const L=Math.abs(nx)+Math.abs(ny)+Math.abs(nz),f=(nz*1+Math.max(nx,0)*.85+Math.max(ny,0)*.7+Math.max(-nx,0)*.95+Math.max(-ny,0)*.95)/L;
+    out+=`<polygon points="${pts(poly.map(q=>toW(...q)))}" fill="${shade(col,Math.min(1,f))}" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="round"/>`;}
+  const rx=.3*U*1.22,ry=.3*U*.707,sc=shade(col,.78);
+  for(let j=0;j<W;j++){const[cx,cy]=toW(.5,j+.5,1);
+    out+=`<rect x="${(cx-rx).toFixed(1)}" y="${(cy-SH).toFixed(1)}" width="${(2*rx).toFixed(1)}" height="${SH.toFixed(1)}" fill="${sc}"/><ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${sc}"/><ellipse cx="${cx.toFixed(1)}" cy="${(cy-SH).toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${col}" stroke="${shade(col,.7)}" stroke-width=".8"/>`;}
+  return out;}
 const CNAME=c=>CADJ[c].replace(/en$/,"");
 function modelSVG(m,upto=m.steps.length,hl=-1){
   const bricks=m.steps.map((b,i)=>i<upto?{...b,o:1,hl:i===hl}:null).filter(Boolean);
@@ -313,10 +350,10 @@ function render(){const V=document.getElementById("view");document.getElementByI
    document.getElementById("demo").onclick=()=>{inv={...SAMPLE};isSample=true;save();speak("Fertig! Schau dir deine Steine an.");go("box")};}
  }
  else if(state.view==="box"){
-  const ord=t=>"bpt".indexOf(parseType(t).k);
+  const ord=t=>"bpts".indexOf(parseType(t).k);
   const keys=Object.keys(inv).filter(k=>inv[k]>0).sort((a,b)=>{const[ta,ca]=a.split("-"),[tb,cb]=b.split("-");return ord(ta)-ord(tb)||ca.localeCompare(cb)||ta.localeCompare(tb)});
   V.innerHTML=`<h1>Meine Steine</h1><p class="sub">${total()} Steine${isSample?" (Beispiel)":""}. Mit + und − kannst du korrigieren.</p>
-   <div class="grid">${keys.map(k=>{const[t,c]=k.split("-");return `<div class="tile">${brickIcon(t,c,64)}<span class="size">${(({k,a,b})=>(k==="b"?"":KWORD[k]+" ")+a+"×"+b)(parseType(t))}</span><div class="count">${inv[k]}</div>
+   <div class="grid">${keys.map(k=>{const[t,c]=k.split("-");return `<div class="tile">${brickIcon(t,c,64)}<span class="size">${(({k,a,b,H})=>(k==="b"?(H>1?"hoch ":""):KWORD[k]+" ")+a+"×"+b+(H>1?"×"+H:""))(parseType(t))}</span><div class="count">${inv[k]}</div>
     <div class="steppers"><button class="round" data-k="${k}" data-d="-1" aria-label="einen weniger">−</button><button class="round" data-k="${k}" data-d="1" aria-label="einen mehr">+</button></div></div>`}).join("")}</div>
    <button class="brickbtn" style="background:var(--blue);--c:var(--blue)" id="tosets">+ Lego-Set hinzufügen</button>
    <button class="brickbtn big" style="background:var(--green);--c:var(--green)" id="tobuild">Los, bauen!</button>`;
@@ -339,7 +376,7 @@ function render(){const V=document.getElementById("view");document.getElementByI
 
 function setPic(s){if(s.img)return `<img src="${s.img}" alt="${s.name}" style="width:100%;height:150px;object-fit:contain" onerror="this.replaceWith(document.createTextNode(''))">`;
   if(!Object.keys(s.parts).length)return `<svg viewBox="0 0 10 10"></svg>`;const top=Object.entries(s.parts).sort((a,b)=>b[1]-a[1]).slice(0,4);
-  let z=0;return iso(top.map(([key],i)=>{const[t,c]=key.split("-");const{k,a,b}=parseType(t);const r={x:i%2,y:0,z,w:b,d:a,c,h:KH[k],flat:k==="t"};z+=KH[k];return r}),{U:14,label:s.name});}
+  let z=0;return iso(top.map(([key],i)=>{const[t,c]=key.split("-");const{k,a,b,H}=parseType(t);const r={x:i%2,y:0,z,w:b,d:a,c,k,dir:"+y",h:typeH(k,H),flat:k==="t"};z+=r.h;return r}),{U:14,label:s.name});}
 function doAdd(s){addSet(s,1);toast(`${s.name}: ${setCount(s)} Steine dazu!`);speak(`Super! ${setCount(s)} neue Steine aus dem ${s.name}.`);render();}
 function renderSets(V){
   V.innerHTML=`<h1>Sets hinzufügen</h1><p class="sub">Tipp auf ein Set. Alle Steine aus der Packung kommen in deine Sammlung.</p>
@@ -388,6 +425,8 @@ function renderSets(V){
 function sayBrick(b){const adj=CADJ[b.c],fem=adj==="rosa"?"rosa":adj.replace(/n$/,"");
   if(b.k==="t")return "Nimm eine glatte "+fem+" Fliese";
   if(b.k==="p")return "Nimm eine flache "+fem+" Platte mit "+(b.w*b.d)+" Noppen";
+  if(b.k==="s")return "Nimm eine "+fem+" Schräge";
+  if(b.H>1)return "Nimm einen hohen "+adj+" Stein mit "+(b.w*b.d)+" Noppen";
   return "Nimm einen "+adj+" Stein mit "+(b.w*b.d)+" Noppen";}
 function renderSteps(V){const m=state.model,mi=missingOf(m),i=state.step,N=m.steps.length;
  if(i===0&&mi.length&&!state.ignoreMissing){
@@ -402,12 +441,12 @@ function renderSteps(V){const m=state.model,mi=missingOf(m),i=state.step,N=m.ste
   V.innerHTML=`<h1>Super gemacht!</h1><p class="sub">Dein ${m.name} ist fertig.</p><div class="panel stage">${modelSVG(m)}</div>
    <button class="brickbtn big" style="background:var(--green);--c:var(--green)" id="again">Noch was bauen</button>`;
   document.getElementById("again").onclick=()=>go("build");confetti();speak("Super gemacht! Dein "+m.name+" ist fertig!");return;}
- const b=m.steps[i],t=tname(b.w,b.d,b.k);
+ const b=m.steps[i],t=stepType(b);
  V.innerHTML=`<h1>${m.name}</h1>
   <div class="dots" aria-label="Schritt ${i+1} von ${N}">${m.steps.map((_,j)=>`<i class="${j<=i?"on":""}"></i>`).join("")}</div>
   <div class="panel stage">${modelSVG(m,i+1,i)}</div>
   <p class="sub" style="text-align:center">Schritt ${i+1} von ${N}</p>
-  <div class="need">Nimm: ${brickIcon(t,b.c,56)} <span>${b.k==="t"?"glatt, ohne Noppen":(b.k==="p"?"flach, ":"")+b.w*b.d+" Noppen"}</span></div>`;
+  <div class="need">Nimm: ${brickIcon(t,b.c,56)} <span>${b.k==="t"?"glatt, ohne Noppen":b.k==="s"?"schräg":(b.k==="p"?"flach, ":b.H>1?"hoch, ":"")+b.w*b.d+" Noppen"}</span></div>`;
  setBar(`<button class="brickbtn" style="background:var(--soft);--c:var(--soft)" id="prev">◀ Zurück</button>
   <button class="brickbtn fwd" style="background:var(--green);--c:var(--green)" id="next">${i===N-1?"Fertig ✓":"Weiter ▶"}</button>`);
  document.getElementById("prev").onclick=()=>{if(i===0){state.model=null;state.ignoreMissing=false}else state.step--;render()};
