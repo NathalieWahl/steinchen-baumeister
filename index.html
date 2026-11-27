@@ -227,7 +227,7 @@ const SETS=[];
 /* Echte Sets aus Rebrickable: Lego-Teilenummern und Farb-IDs auf die Steinsorten der App abbilden */
 const PARTMAP={"3004":"1x2","3010":"1x4","3009":"1x6","3003":"2x2","3001":"2x4","2456":"2x6"};
 const COLMAP={0:"black",1:"blue",2:"green",10:"green",4:"red",14:"yellow",15:"white",25:"orange",7:"gray",8:"gray",71:"gray",72:"gray"};
-const APPVERSION="10";
+const APPVERSION="11";
 const RB="https://rebrickable.com/api/v3/lego";
 const KEYSTORE="steinchen-rbkey",REALSTORE="steinchen-realsets";
 let rbKey=(()=>{try{return localStorage.getItem(KEYSTORE)||""}catch(e){return ""}})();
@@ -365,11 +365,9 @@ function render(){const V=document.getElementById("view");document.getElementByI
    ${state.photo?`<div class="scanbox"><img class="photo" src="${state.photo}" alt="Dein Foto">${state.scanning?'<div class="scanline"></div>':""}</div>`:""}
    ${state.scanning?`<p class="need">Ich zähle deine Steine …</p>`:
    `<button class="brickbtn big" style="background:var(--red);--c:var(--red)" id="shoot">
-     <svg viewBox="0 0 48 48" width="46" height="46"><rect x="4" y="13" width="40" height="28" rx="7" fill="#fff"/><rect x="16" y="7" width="16" height="9" rx="3" fill="#fff"/><circle cx="24" cy="27" r="8" fill="#D7263D"/></svg>Foto machen</button>
-    <button class="brickbtn" style="background:var(--blue);--c:var(--blue)" id="demo">Beispiel-Steine nehmen</button>`}
-   <p class="parents"><b>Für Eltern:</b> Im Prototyp zählt die Erkennung nur die Farben auf dem Foto und schätzt daraus die Steine. Die echte KI-Erkennung von Form und Größe ist der nächste Schritt. Das Foto bleibt auf dem Gerät.</p>`;
-  if(!state.scanning){document.getElementById("shoot").onclick=()=>document.getElementById("cam").click();
-   document.getElementById("demo").onclick=()=>{inv={...SAMPLE};isSample=true;save();speak("Fertig! Schau dir deine Steine an.");go("box")};}
+     <svg viewBox="0 0 48 48" width="46" height="46"><rect x="4" y="13" width="40" height="28" rx="7" fill="#fff"/><rect x="16" y="7" width="16" height="9" rx="3" fill="#fff"/><circle cx="24" cy="27" r="8" fill="#D7263D"/></svg>Foto machen</button>`}
+   <p class="parents"><b>Für Eltern:</b> Jedes Foto <b>fügt</b> Steine zur Sammlung hinzu, die bisherigen bleiben erhalten. Im Prototyp zählt die Erkennung nur die Farben auf dem Foto und schätzt daraus die Steine, das Ergebnis ist also ungenau. Unter „Meine Steine“ lässt es sich mit + und − korrigieren. Die echte KI-Erkennung von Form und Größe ist ein späterer Schritt. Das Foto bleibt auf dem Gerät.</p>`;
+  if(!state.scanning){document.getElementById("shoot").onclick=()=>document.getElementById("cam").click();}
  }
  else if(state.view==="box"){
   const ord=t=>"bptswaf".indexOf(parseType(t).k);
@@ -496,10 +494,12 @@ document.getElementById("cam").onchange=e=>{const f=e.target.files[0];if(!f)retu
   img.onload=()=>{const c=document.createElement("canvas");c.width=60;c.height=60;const x=c.getContext("2d");x.drawImage(img,0,0,60,60);
    const d=x.getImageData(0,0,60,60).data,cnt={};
    for(let p=0;p<d.length;p+=4){let best=null,bd=1e9;for(const k in RGB){const q=RGB[k],dd=(d[p]-q[0])**2+(d[p+1]-q[1])**2+(d[p+2]-q[2])**2;if(dd<bd){bd=dd;best=k}}if(bd<9000)cnt[best]=(cnt[best]||0)+1}
-   const sum=Object.values(cnt).reduce((a,b)=>a+b,0)||1;inv={};
-   for(const k in cnt){const n=Math.round(cnt[k]/sum*30);for(let j=0;j<n;j++){const kk=TYPES[j%TYPES.length]+"-"+k;inv[kk]=(inv[kk]||0)+1}}
-   if(!total())inv={...SAMPLE};isSample=false;save();
-   setTimeout(()=>{state.scanning=false;state.photo=null;speak("Fertig! Ich habe "+total()+" Steine gefunden.");go("box")},1800);};
+   const sum=Object.values(cnt).reduce((a,b)=>a+b,0)||1;let found=0;
+   for(const k in cnt){const n=Math.round(cnt[k]/sum*30);for(let j=0;j<n;j++){const kk=TYPES[j%TYPES.length]+"-"+k;inv[kk]=(inv[kk]||0)+1;found++}}
+   isSample=false;save();
+   setTimeout(()=>{state.scanning=false;state.photo=null;
+     if(!found){speak("Ich habe keine Steine erkannt. Versuch es noch einmal.");toast("Keine Steine erkannt");render();return;}
+     speak("Fertig! Ich habe "+found+" Steine dazugelegt.");toast(found+" Steine dazu!");go("box")},1800);};
   img.src=r.result;};r.readAsDataURL(f);e.target.value="";};
 
 go("build");
