@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#DCEBFA"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon.svg">
+<style>*,*::before,*::after{box-sizing:inherit}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Steinchen-Baumeister</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap">
+<style>
+/* Layout: one-screen app, a big playfield on top, three chunky brick buttons as the only navigation at the bottom. Single bright toy-box look on purpose. */
+:root{
+  --sky:#DCEBFA; --card:#FFFFFF; --ink:#1B2A41; --soft:#5B6B82;
+  --red:#D7263D; --blue:#1E5AA8; --yellow:#F5C518; --green:#2E9E4B;
+  --display:"Baloo 2","Trebuchet MS",system-ui,sans-serif;
+  --body:"Nunito","Segoe UI",system-ui,sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%}
+html{box-sizing:border-box}
+body{background:var(--sky);color:var(--ink);font-family:var(--body);font-size:18px;display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
+main{flex:1;overflow-y:auto;padding-block:16px 24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(30px,7vw,44px);line-height:1;margin:0;text-wrap:balance}
+.sub{color:var(--soft);margin:0;font-weight:600}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+button:focus-visible{outline:4px solid var(--blue);outline-offset:3px}
+
+.brickbtn{position:relative;border-radius:14px;padding:22px 18px 16px;font-family:var(--display);font-weight:800;font-size:24px;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25);transition:transform .08s,box-shadow .08s;display:flex;align-items:center;justify-content:center;gap:12px}
+.brickbtn::before{content:"";position:absolute;top:-9px;left:18%;right:18%;height:12px;background:radial-gradient(circle at 50% 60%,var(--c) 0 9px,transparent 10px) 0 0/33.3% 100% repeat-x;filter:brightness(1.08)}
+.brickbtn:active{transform:translateY(5px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.big{font-size:30px;padding:34px 20px 26px;width:100%}
+
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:var(--card);border-top:4px solid #C5D7EC;padding-block:16px calc(12px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+nav button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:16px;font-family:var(--display);font-weight:800;font-size:18px;color:var(--soft)}
+nav button svg{width:44px;height:44px}
+nav button[aria-current="page"]{background:var(--sky);color:var(--ink)}
+
+.panel{background:var(--card);border-radius:22px;padding:18px;box-shadow:0 4px 0 #C5D7EC}
+.photo{width:100%;max-height:260px;object-fit:cover;border-radius:16px;display:block}
+.scanbox{position:relative;overflow:hidden;border-radius:16px}
+.scanline{position:absolute;left:0;right:0;height:6px;background:var(--green);box-shadow:0 0 18px var(--green);animation:scan 1.1s ease-in-out infinite alternate}
+@keyframes scan{from{top:0}to{top:calc(100% - 6px)}}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.tile{background:var(--card);border-radius:18px;padding:14px 10px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 4px 0 #C5D7EC}
+.tile svg{width:100%;height:64px}
+.size{font-size:14px;color:var(--soft);font-weight:800}
+.count{font-family:var(--display);font-weight:800;font-size:30px;line-height:1}
+.steppers{display:flex;gap:10px}
+.round{width:46px;height:46px;border-radius:50%;background:var(--sky);font-family:var(--display);font-size:28px;font-weight:800;line-height:1}
+
+.model{background:var(--card);border-radius:22px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 4px 0 #C5D7EC;position:relative}
+.model svg{width:100%;height:150px}
+.model .name{font-family:var(--display);font-weight:800;font-size:24px}
+.model .pcs{font-size:14px;color:var(--soft);font-weight:800;margin-top:-6px}
+.badge{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;font-size:22px}
+.ok{background:var(--green)} .miss{background:#F28C28;font-size:16px}
+.model.locked svg{opacity:.5}
+.linkbtn{color:var(--soft);font-weight:800;text-decoration:underline;font-size:15px;padding:6px}
+.setform{display:flex;gap:10px;margin:10px 0 8px}
+.setform input{flex:1;min-width:0;font:inherit;font-size:20px;padding:10px 14px;border-radius:12px;border:2px solid #C5D7EC;background:#fff;color:var(--ink)}
+.setform .brickbtn{font-size:18px;padding:12px 16px 10px}
+#setmsg{margin:0 0 8px;color:var(--ink);font-weight:800}
+.toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--green);color:#fff;font-family:var(--display);font-weight:800;font-size:22px;padding:14px 22px;border-radius:16px;z-index:30;box-shadow:0 6px 0 rgba(0,0,0,.2);max-width:calc(100% - 32px);text-align:center}
+
+.stage svg{width:100%;height:auto;max-height:44vh;display:block;margin:0 auto}
+.need{display:flex;align-items:center;justify-content:center;gap:14px;background:var(--sky);border-radius:16px;padding:12px;font-family:var(--display);font-weight:800;font-size:22px;flex-wrap:wrap}
+.need svg{height:56px;width:auto}
+.dots{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.dots i{width:14px;height:14px;border-radius:50%;background:#C5D7EC}
+.dots i.on{background:var(--green)}
+.parents{font-size:14px;color:var(--soft);background:#EEF4FB;border-radius:14px;padding:12px 14px;line-height:1.45}
+.parents b{color:var(--ink)}
+.missing{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.missing span{display:flex;align-items:center;gap:6px;background:#FFF1E2;border-radius:12px;padding:6px 10px;font-weight:800}
+.missing svg{height:36px;width:auto}
+.stepbar{display:flex;gap:12px;background:var(--card);border-top:4px solid #C5D7EC;padding-block:18px 14px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.stepbar[hidden]{display:none}
+.stepbar .brickbtn{flex:1;font-size:26px;padding:24px 12px 18px}
+.stepbar .brickbtn.fwd{flex:1.6}
+.bob{animation:bob .6s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(7px)}}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:20}
+.confetti i{position:absolute;top:-20px;width:14px;height:10px;border-radius:3px;animation:fall 1.8s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){.scanline,.confetti i,.bob{animation:none}.brickbtn{transition:none}}
+</style>
+</head><body>
+
+<main id="main"><div class="wrap" id="view"></div></main>
+
+<div class="stepbar" id="stepbar" hidden></div>
+
+<nav aria-label="Hauptmenü">
+  <button id="nav-scan" data-go="scan">
+    <svg viewBox="0 0 48 48"><rect x="4" y="13" width="40" height="28" rx="7" fill="#D7263D"/><rect x="16" y="7" width="16" height="9" rx="3" fill="#D7263D"/><circle cx="24" cy="27" r="9" fill="#fff"/><circle cx="24" cy="27" r="5" fill="#1B2A41"/></svg>
+    Scannen</button>
+  <button id="nav-box" data-go="box">
+    <svg viewBox="0 0 48 48"><rect x="4" y="20" width="40" height="22" rx="5" fill="#F5C518"/><circle cx="14" cy="18" r="5" fill="#F5C518"/><circle cx="24" cy="18" r="5" fill="#F5C518"/><circle cx="34" cy="18" r="5" fill="#F5C518"/><rect x="4" y="20" width="40" height="5" fill="#000" opacity=".1"/></svg>
+    Meine Steine</button>
+  <button id="nav-build" data-go="build" aria-current="page">
+    <svg viewBox="0 0 48 48"><path d="M6 24 24 8l18 16v18H6z" fill="#1E5AA8"/><rect x="19" y="29" width="10" height="13" rx="2" fill="#F5C518"/></svg>
+    Bauen</button>
+</nav>
+
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+
+<script>
+const COLORS={red:"#C91A2B",blue:"#1E5AA8",yellow:"#F5C518",green:"#2E9E4B",white:"#F2F3F2",black:"#2A2D31",orange:"#F28C28",gray:"#A0A5A9"};
+const CADJ={red:"roten",blue:"blauen",yellow:"gelben",green:"grünen",white:"weißen",black:"schwarzen",orange:"orangen",gray:"grauen"};
+const RGB={red:[201,26,43],blue:[30,90,168],yellow:[245,197,24],green:[46,158,75],white:[240,240,240],black:[42,45,49],orange:[242,140,40],gray:[160,165,169]};
+const TYPES=["2x2","2x4","1x2","1x4","2x6","1x6"];
+const tkey=(w,d,c)=>Math.min(w,d)+"x"+Math.max(w,d)+"-"+c;
+
+/* Bauideen: Schichten von unten nach oben; jeder Stein [x, y, Breite, Tiefe, Farbe] in Noppen */
+const MODELS=[
+ {id:"auto",name:"Rennauto",layers:[
+   [[0,0,2,1,"black"],[0,3,2,1,"black"],[4,0,2,1,"black"],[4,3,2,1,"black"]],
+   [[0,0,6,2,"red"],[0,2,6,2,"red"]],
+   [[0,0,1,4,"red"],[1,0,2,4,"red"],[3,0,1,4,"white"],[4,0,2,4,"red"]],
+   [[2,0,2,4,"red"]]]},
+ {id:"ente",name:"Ente",layers:[
+   [[1,0,4,2,"yellow"]],
+   [[0,0,6,2,"yellow"]],
+   [[1,0,2,2,"white"],[4,0,2,2,"yellow"],[6,0,1,2,"orange"]],
+   [[3,0,4,2,"yellow"]],
+   [[4,0,2,2,"yellow"]]]},
+ {id:"blume",name:"Blume",layers:[
+   [[0,1,4,2,"green"]],[[1,1,2,2,"green"]],[[1,0,2,4,"green"]],[[1,1,2,2,"green"]],
+   [[0,1,4,2,"red"]],[[1,0,2,4,"red"]],[[1,1,2,2,"yellow"]]]},
+ {id:"rakete",name:"Rakete",layers:[
+   [[1,1,2,2,"red"],[0,1,1,2,"red"],[3,1,1,2,"red"]],
+   [[0,1,4,2,"white"],[1,0,2,1,"red"],[1,3,2,1,"red"]],
+   [[1,0,2,4,"white"]],[[1,1,2,2,"white"]],[[1,1,2,2,"blue"]],[[1,1,2,2,"white"]],[[1,1,2,2,"red"]]]},
+ {id:"haus",name:"Haus",layers:[
+   [[0,0,6,1,"red"],[0,1,1,2,"red"],[5,1,1,2,"red"],[0,3,2,1,"red"],[4,3,2,1,"red"]],
+   [[0,0,2,1,"red"],[2,0,4,1,"red"],[0,1,1,2,"red"],[5,1,1,2,"white"],[0,3,2,1,"red"],[4,3,2,1,"red"]],
+   [[0,0,6,1,"red"],[0,1,1,2,"red"],[5,1,1,2,"red"],[0,3,6,1,"red"]],
+   [[0,0,6,2,"blue"],[0,2,6,2,"blue"]],
+   [[0,1,6,2,"blue"]]]},
+ {id:"burg",name:"Burgturm",layers:[
+   [[0,0,4,1,"gray"],[0,3,4,1,"gray"],[0,1,1,2,"gray"],[3,1,1,2,"gray"]],
+   [[0,0,1,4,"gray"],[3,0,1,4,"gray"],[1,0,2,1,"gray"],[1,3,2,1,"gray"]],
+   [[0,0,4,1,"gray"],[0,3,4,1,"gray"],[0,1,1,2,"gray"],[3,1,1,2,"gray"]],
+   [[0,0,2,1,"gray"],[3,0,1,2,"gray"],[2,3,2,1,"gray"],[0,2,1,2,"gray"]]]},
+];
+MODELS.forEach(m=>{
+  m.steps=m.layers.flatMap((L,z)=>L.map(b=>({x:b[0],y:b[1],w:b[2],d:b[3],c:b[4],z})).sort((a,b)=>(a.x+a.y)-(b.x+b.y)));
+  m.need={};m.steps.forEach(s=>{const k=tkey(s.w,s.d,s.c);m.need[k]=(m.need[k]||0)+1});});
+
+const SAMPLE={"1x2-black":4,"2x6-red":2,"2x4-red":4,"1x4-red":1,"1x4-white":1,"1x2-red":8,"1x6-red":3,"1x2-white":1,"2x6-blue":2,"2x2-red":2,"2x4-white":2,"2x2-white":2,"2x2-blue":1,"2x4-yellow":2,"2x6-yellow":1,"2x2-yellow":2,"1x2-orange":1,"2x4-green":2,"2x2-green":2,"1x4-gray":6,"1x2-gray":6};
+const STORE="steinchen-inv2";
+
+/* Beispiel-Sets mit ausgedachtem Inhalt (echte Sets kommen später aus Rebrickable) */
+const SETS=[
+ {id:"D101",name:"Bunte Kiste",parts:{"2x4-red":2,"2x4-blue":2,"2x4-yellow":2,"2x4-green":2,"2x2-red":2,"2x2-blue":2,"2x2-white":2,"1x2-black":4}},
+ {id:"D102",name:"Haus-Paket",parts:{"1x2-red":6,"1x6-red":2,"2x6-blue":2,"1x2-white":2,"1x4-red":2}},
+ {id:"D103",name:"Ritter-Paket",parts:{"1x2-gray":8,"1x4-gray":4,"2x4-gray":2,"1x2-red":2}},
+ {id:"D104",name:"Tier-Eimer",parts:{"2x4-yellow":2,"2x6-yellow":1,"2x2-yellow":2,"1x2-orange":2,"2x2-white":2,"2x4-green":2,"2x2-green":2}},
+];
+/* Echte Sets aus Rebrickable: Lego-Teilenummern und Farb-IDs auf die Steinsorten der App abbilden */
+const PARTMAP={"3004":"1x2","3010":"1x4","3009":"1x6","3003":"2x2","3001":"2x4","2456":"2x6"};
+const COLMAP={0:"black",1:"blue",2:"green",10:"green",4:"red",14:"yellow",15:"white",25:"orange",7:"gray",8:"gray",71:"gray",72:"gray"};
+const RB="https://rebrickable.com/api/v3/lego";
+const KEYSTORE="steinchen-rbkey",REALSTORE="steinchen-realsets";
+let rbKey=(()=>{try{return localStorage.getItem(KEYSTORE)||""}catch(e){return ""}})();
+let realSets=(()=>{try{return JSON.parse(localStorage.getItem(REALSTORE)||"[]")||[]}catch(e){return []}})();
+function saveReal(){try{localStorage.setItem(REALSTORE,JSON.stringify(realSets))}catch(e){}}
+const allSets=()=>[...realSets,...SETS];
+async function rbGet(url){const r=await fetch(url,{headers:{Authorization:"key "+rbKey,Accept:"application/json"}});
+  if(r.status===401||r.status===403)throw new Error("key");if(r.status===404)throw new Error("notfound");if(!r.ok)throw new Error("http");return r.json();}
+async function loadRealSet(nr){
+  const num=/-\d+$/.test(nr)?nr:nr+"-1";
+  const info=await rbGet(`${RB}/sets/${encodeURIComponent(num)}/`);
+  const parts={};let other=0,url=`${RB}/sets/${encodeURIComponent(num)}/parts/?page_size=1000&inc_minifig_parts=1`;
+  while(url){const page=await rbGet(url);
+    for(const p of page.results){if(p.is_spare)continue;const base=(p.part.part_num.match(/^\d+/)||[""])[0];
+      const t=PARTMAP[base],c=COLMAP[p.color.id];if(t&&c){const k=t+"-"+c;parts[k]=(parts[k]||0)+p.quantity}else other+=p.quantity;}
+    url=page.next;}
+  return {id:info.set_num,name:info.name,year:info.year,img:info.set_img_url||"",parts,other,real:true};}
+const SETSTORE="steinchen-sets";
+let mySets=(()=>{try{return JSON.parse(localStorage.getItem(SETSTORE)||"{}")||{}}catch(e){return {}}})();
+function saveSets(){try{localStorage.setItem(SETSTORE,JSON.stringify(mySets))}catch(e){}}
+const setCount=s=>Object.values(s.parts).reduce((a,b)=>a+b,0);
+function addSet(s,sign){for(const k in s.parts)inv[k]=Math.max(0,(inv[k]||0)+sign*s.parts[k]);
+  mySets[s.id]=Math.max(0,(mySets[s.id]||0)+sign);if(!mySets[s.id])delete mySets[s.id];isSample=false;save();saveSets();}
+function toast(t){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}
+let inv=load()||{...SAMPLE}, isSample=!load();
+let state={view:"build",photo:null,scanning:false,model:null,step:0};
+
+function load(){try{const v=localStorage.getItem(STORE);return v?JSON.parse(v):null}catch(e){return null}}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(inv))}catch(e){}}
+function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang="de-DE";u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+
+/* ---------- 3D-Steine (isometrische Ansicht wie in Bauanleitungen) ---------- */
+function shade(hex,f){const n=parseInt(hex.slice(1),16);const r=Math.round(((n>>16)&255)*f),g=Math.round(((n>>8)&255)*f),b=Math.round((n&255)*f);return `rgb(${r},${g},${b})`}
+const pts=a=>a.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");
+function iso(bricks,opt={}){
+  const U=opt.U||16,C=.866,S=.5,HZ=U*1.2,SH=U*.22;
+  const P=(x,y,z)=>[(x-y)*C*U,(x+y)*S*U-z*HZ];
+  const all=[...(opt.bounds||bricks)];
+  if(opt.plate){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;all.forEach(b=>{x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.w);y1=Math.max(y1,b.y+b.d)});
+    const pl={x:x0-1,y:y0-1,z:-.3,w:x1-x0+2,d:y1-y0+2,h:.3,c:"#7DBE6B",flat:true,o:1};all.push(pl);bricks=[pl,...bricks];}
+  let mnX=1e9,mnY=1e9,mxX=-1e9,mxY=-1e9;
+  all.forEach(b=>{const h=b.h||1;for(const x of[b.x,b.x+b.w])for(const y of[b.y,b.y+b.d])for(const z of[b.z,b.z+h]){const p=P(x,y,z);mnX=Math.min(mnX,p[0]);mxX=Math.max(mxX,p[0]);mnY=Math.min(mnY,p[1]-(z===b.z+h&&!b.flat?SH:0));mxY=Math.max(mxY,p[1])}});
+  const pad=4,top=bricks.some(b=>b.hl)?34:0;
+  const sorted=[...bricks].sort((a,b)=>(a.z-b.z)||((a.x+a.y+(a.w+a.d)/2)-(b.x+b.y+(b.w+b.d)/2)));
+  let s=`<svg viewBox="${(mnX-pad).toFixed(1)} ${(mnY-pad-top).toFixed(1)} ${(mxX-mnX+2*pad).toFixed(1)} ${(mxY-mnY+2*pad+top).toFixed(1)}" ${opt.h?`style="height:${opt.h}px;width:auto"`:""} role="img" aria-label="${opt.label||"Lego-Modell"}">`;
+  let arrow="";
+  for(const b of sorted){
+    const {x,y,z,w,d}=b,h=b.h||1,col=COLORS[b.c]||b.c;
+    const edge=b.hl?"#1B2A41":(b.c==="white"?"#8F9BA8":shade(col,.62)),sw=b.hl?2.4:1;
+    s+=`<g opacity="${b.o??1}">`;
+    s+=`<polygon points="${pts([P(x,y+d,z+h),P(x+w,y+d,z+h),P(x+w,y+d,z),P(x,y+d,z)])}" fill="${shade(col,.7)}" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+    s+=`<polygon points="${pts([P(x+w,y,z+h),P(x+w,y+d,z+h),P(x+w,y+d,z),P(x+w,y,z)])}" fill="${shade(col,.85)}" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+    s+=`<polygon points="${pts([P(x,y,z+h),P(x+w,y,z+h),P(x+w,y+d,z+h),P(x,y+d,z+h)])}" fill="${col}" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+    if(!b.flat){const rx=.3*U*1.22,ry=.3*U*.707,studs=[];for(let i=0;i<w;i++)for(let j=0;j<d;j++)studs.push([i,j]);
+      studs.sort((a,c)=>(a[0]+a[1])-(c[0]+c[1])).forEach(([i,j])=>{const[cx,cy]=P(x+i+.5,y+j+.5,z+h);const sc=shade(col,.78);
+        s+=`<rect x="${(cx-rx).toFixed(1)}" y="${(cy-SH).toFixed(1)}" width="${(2*rx).toFixed(1)}" height="${SH.toFixed(1)}" fill="${sc}"/><ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${sc}"/><ellipse cx="${cx.toFixed(1)}" cy="${(cy-SH).toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${shade(col,1.04>1?1:1)}" stroke="${b.c==="white"?"#B7C0CA":shade(col,.7)}" stroke-width=".8"/>`});}
+    s+="</g>";
+    if(b.hl){const[ax,ay]=P(x+w/2,y+d/2,z+h);arrow=`<g class="bob"><polygon points="${ax-11},${ay-34} ${ax+11},${ay-34} ${ax},${ay-14}" fill="#F28C28" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></g>`}
+  }
+  return s+arrow+"</svg>";}
+function brickIcon(type,c,h=60){const[a,b]=type.split("x").map(Number);return iso([{x:0,y:0,z:0,w:b,d:a,c}],{U:14,h,label:`${CADJ[c]} Stein ${a} mal ${b}`});}
+function modelSVG(m,upto=m.steps.length,hl=-1){
+  const bricks=m.steps.map((b,i)=>i<upto?{...b,o:1,hl:i===hl}:null).filter(Boolean);
+  return iso(bricks,{bounds:m.steps,plate:true,label:m.name});}
+function missingOf(m){const out=[];for(const k in m.need){const d=m.need[k]-(inv[k]||0);if(d>0)out.push([k,d])}return out;}
+const total=()=>Object.values(inv).reduce((a,b)=>a+b,0);
+
+function go(v){state.view=v;state.model=null;state.ignoreMissing=false;render();
+  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.go===(v==="sets"?"box":v)?"page":"false"));
+  speak({scan:"Steine scannen",box:"Meine Steine",build:"Was möchtest du bauen?",sets:"Welches Set hast du?"}[v]);}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.go));
+
+function setBar(html){const B=document.getElementById("stepbar");B.innerHTML=html||"";B.hidden=!html;}
+function render(){const V=document.getElementById("view");document.getElementById("main").scrollTop=0;setBar("");
+ if(state.model)return renderSteps(V);
+ if(state.view==="scan"){
+  V.innerHTML=`<h1>Steine scannen</h1><p class="sub">Leg deine Steine auf den Tisch und mach ein Foto.</p>
+   ${state.photo?`<div class="scanbox"><img class="photo" src="${state.photo}" alt="Dein Foto">${state.scanning?'<div class="scanline"></div>':""}</div>`:""}
+   ${state.scanning?`<p class="need">Ich zähle deine Steine …</p>`:
+   `<button class="brickbtn big" style="background:var(--red);--c:var(--red)" id="shoot">
+     <svg viewBox="0 0 48 48" width="46" height="46"><rect x="4" y="13" width="40" height="28" rx="7" fill="#fff"/><rect x="16" y="7" width="16" height="9" rx="3" fill="#fff"/><circle cx="24" cy="27" r="8" fill="#D7263D"/></svg>Foto machen</button>
+    <button class="brickbtn" style="background:var(--blue);--c:var(--blue)" id="demo">Beispiel-Steine nehmen</button>`}
+   <p class="parents"><b>Für Eltern:</b> Im Prototyp zählt die Erkennung nur die Farben auf dem Foto und schätzt daraus die Steine. Die echte KI-Erkennung von Form und Größe ist der nächste Schritt. Das Foto bleibt auf dem Gerät.</p>`;
+  if(!state.scanning){document.getElementById("shoot").onclick=()=>document.getElementById("cam").click();
+   document.getElementById("demo").onclick=()=>{inv={...SAMPLE};isSample=true;save();speak("Fertig! Schau dir deine Steine an.");go("box")};}
+ }
+ else if(state.view==="box"){
+  const keys=Object.keys(inv).filter(k=>inv[k]>0).sort((a,b)=>a.split("-")[1].localeCompare(b.split("-")[1])||a.localeCompare(b));
+  V.innerHTML=`<h1>Meine Steine</h1><p class="sub">${total()} Steine${isSample?" (Beispiel)":""}. Mit + und − kannst du korrigieren.</p>
+   <div class="grid">${keys.map(k=>{const[t,c]=k.split("-");return `<div class="tile">${brickIcon(t,c,64)}<span class="size">${t.replace("x","×")}</span><div class="count">${inv[k]}</div>
+    <div class="steppers"><button class="round" data-k="${k}" data-d="-1" aria-label="einen weniger">−</button><button class="round" data-k="${k}" data-d="1" aria-label="einen mehr">+</button></div></div>`}).join("")}</div>
+   <button class="brickbtn" style="background:var(--blue);--c:var(--blue)" id="tosets">+ Lego-Set hinzufügen</button>
+   <button class="brickbtn big" style="background:var(--green);--c:var(--green)" id="tobuild">Los, bauen!</button>`;
+  document.getElementById("tosets").onclick=()=>go("sets");
+  V.querySelectorAll(".round").forEach(b=>b.onclick=()=>{const k=b.dataset.k;inv[k]=Math.max(0,(inv[k]||0)+ +b.dataset.d);save();render()});
+  document.getElementById("tobuild").onclick=()=>go("build");
+ }
+ else if(state.view==="sets")renderSets(V);
+ else{
+  const sorted=[...MODELS].sort((a,b)=>missingOf(a).reduce((s,x)=>s+x[1],0)-missingOf(b).reduce((s,x)=>s+x[1],0));
+  V.innerHTML=`<h1>Was baust du?</h1><p class="sub">Grüner Haken: Du hast alle Steine. Tipp auf ein Bild!</p>
+   <div class="grid">${sorted.map(m=>{const n=missingOf(m).reduce((a,b)=>a+b[1],0);
+    return `<button class="model ${n?"locked":""}" data-id="${m.id}">${modelSVG(m)}<span class="name">${m.name}</span><span class="pcs">${m.steps.length} Steine</span>
+     <span class="badge ${n?"miss":"ok"}" aria-label="${n?n+" Steine fehlen":"alles da"}">${n?"−"+n:"✓"}</span></button>`}).join("")}</div>
+   <p class="parents"><b>Für Eltern:</b> Die Modelle haben 7 bis 16 Steine und werden Stein für Stein gebaut. Sie sind danach sortiert, wie viele Steine fehlen. Die orange Zahl zeigt die fehlenden Steine.</p>`;
+  V.querySelectorAll(".model").forEach(b=>b.onclick=()=>{state.model=MODELS.find(m=>m.id===b.dataset.id);state.step=0;render();
+   const n=missingOf(state.model).length;speak(state.model.name+(n?". Dir fehlen ein paar Steine.":". Los geht's!"))});
+ }
+}
+
+function setPic(s){if(s.img)return `<img src="${s.img}" alt="${s.name}" style="width:100%;height:150px;object-fit:contain" onerror="this.replaceWith(document.createTextNode(''))">`;
+  if(!Object.keys(s.parts).length)return `<svg viewBox="0 0 10 10"></svg>`;const top=Object.entries(s.parts).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  return iso(top.map(([k],i)=>{const[t,c]=k.split("-");const[a,b]=t.split("x").map(Number);return{x:i%2,y:0,z:i,w:b,d:a,c}}),{U:14,label:s.name});}
+function doAdd(s){addSet(s,1);toast(`${s.name}: ${setCount(s)} Steine dazu!`);speak(`Super! ${setCount(s)} neue Steine aus dem ${s.name}.`);render();}
+function renderSets(V){
+  V.innerHTML=`<h1>Sets hinzufügen</h1><p class="sub">Tipp auf ein Set. Alle Steine aus der Packung kommen in deine Sammlung.</p>
+   <div class="grid">${allSets().map(s=>{const n=mySets[s.id]||0;return `<div class="model">${setPic(s)}<span class="name">${s.name}</span><span class="pcs">${setCount(s)} passende Steine · Nr. ${s.id}${s.real?"":" (Beispiel)"}</span>
+     ${n?`<span class="badge ok" aria-label="${n} mal in deiner Sammlung">${n}×</span>`:""}
+     <button class="brickbtn" style="background:var(--blue);--c:var(--blue);width:100%;font-size:20px;padding:16px 10px 12px" data-add="${s.id}">+ Hinzufügen</button>
+     ${n?`<button class="linkbtn" data-rm="${s.id}">Wieder entfernen</button>`:""}</div>`}).join("")}</div>
+   <div class="parents"><b>Für Eltern: echtes Lego-Set hinzufügen</b>
+    ${rbKey?`<form id="setform" class="setform"><input id="setnr" placeholder="Set-Nummer, z. B. 10698" autocomplete="off" aria-label="Set-Nummer" inputmode="numeric"><button class="brickbtn" style="background:var(--soft);--c:var(--soft)" type="submit">Suchen</button></form>
+    <p id="setmsg" aria-live="polite"></p>
+    Die Nummer steht vorne auf der Packung und auf der Bauanleitung. Die App übernimmt die normalen Steine (1×2 bis 2×6) aus der Stückliste. Platten, Schrägen, Figuren und Sonderteile zählt sie als „andere Teile“, die beim Bauen noch nicht genutzt werden.
+    <br><button class="linkbtn" id="chgkey">Rebrickable-Schlüssel ändern</button>`
+    :`<p style="margin:6px 0">Einmal einrichten: Die Set-Daten kommen aus der kostenlosen Datenbank <b>rebrickable.com</b>. Dort einloggen, unter <i>Settings → API</i> einen Schlüssel erzeugen und hier einfügen. Der Schlüssel bleibt nur auf diesem Gerät gespeichert.</p>
+    <form id="keyform" class="setform"><input id="keyin" placeholder="API-Schlüssel einfügen" autocomplete="off" aria-label="Rebrickable API-Schlüssel"><button class="brickbtn" style="background:var(--soft);--c:var(--soft)" type="submit">Speichern</button></form>
+    <p id="setmsg" aria-live="polite"></p>`}
+    <p style="margin:8px 0 0">Die vier Beispiel-Sets haben ausgedachten Inhalt. Beim Entfernen eines Sets werden seine Steine wieder abgezogen.</p></div>`;
+  setBar(`<button class="brickbtn" style="background:var(--soft);--c:var(--soft)" id="back">◀ Zurück zu meinen Steinen</button>`);
+  document.getElementById("back").onclick=()=>go("box");
+  V.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>doAdd(allSets().find(s=>s.id===b.dataset.add)));
+  V.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const s=allSets().find(x=>x.id===b.dataset.rm);addSet(s,-1);toast(`${s.name} entfernt`);render()});
+  const msg=t=>{const m=document.getElementById("setmsg");if(m)m.textContent=t};
+  const kf=document.getElementById("keyform");
+  if(kf)kf.onsubmit=e=>{e.preventDefault();const k=document.getElementById("keyin").value.trim();if(!k)return msg("Bitte füge den Schlüssel ein.");
+    rbKey=k;try{localStorage.setItem(KEYSTORE,k)}catch(err){}toast("Schlüssel gespeichert");render();};
+  const ck=document.getElementById("chgkey");
+  if(ck)ck.onclick=()=>{rbKey="";try{localStorage.removeItem(KEYSTORE)}catch(e){}render();};
+  const sf=document.getElementById("setform");
+  if(sf)sf.onsubmit=async e=>{e.preventDefault();const nr=document.getElementById("setnr").value.trim().toUpperCase();
+    if(!nr)return msg("Bitte gib eine Set-Nummer ein.");
+    const demo=SETS.find(x=>x.id===nr);if(demo)return doAdd(demo);
+    const btn=sf.querySelector("button");btn.disabled=true;msg("Ich suche das Set …");
+    try{const s=await loadRealSet(nr.toLowerCase());
+      realSets=[s,...realSets.filter(x=>x.id!==s.id)];saveReal();doAdd(s);
+      msg(`„${s.name}“ (${s.year}): ${setCount(s)} passende Steine dazu, ${s.other} andere Teile.`+(setCount(s)?"":" Dieses Set hat keine normalen Steine, die die App schon kennt."));}
+    catch(err){btn.disabled=false;
+      msg(err.message==="notfound"?`Ein Set mit der Nummer „${nr}“ gibt es bei Rebrickable nicht. Bitte prüf die Nummer.`
+        :err.message==="key"?"Der Rebrickable-Schlüssel stimmt nicht. Tipp auf „Schlüssel ändern“ und füge ihn neu ein."
+        :"Die Set-Daten konnten nicht geladen werden. Bitte prüf die Internetverbindung und versuch es noch einmal.");}};
+}
+
+function renderSteps(V){const m=state.model,mi=missingOf(m),i=state.step,N=m.steps.length;
+ if(i===0&&mi.length&&!state.ignoreMissing){
+  V.innerHTML=`<h1>${m.name}</h1><div class="panel stage">${modelSVG(m)}</div>
+   <p class="need">Diese Steine fehlen dir:</p>
+   <div class="missing">${mi.map(([k,d])=>{const[t,c]=k.split("-");return `<span>${d}× ${brickIcon(t,c,36)}</span>`}).join("")}</div>`;
+  setBar(`<button class="brickbtn" style="background:var(--soft);--c:var(--soft)" id="back">◀ Zurück</button>
+   <button class="brickbtn fwd" style="background:var(--blue);--c:var(--blue)" id="anyway">Trotzdem bauen ▶</button>`);
+  document.getElementById("back").onclick=()=>{state.model=null;render()};
+  document.getElementById("anyway").onclick=()=>{state.ignoreMissing=true;render()};return;}
+ if(i>=N){
+  V.innerHTML=`<h1>Super gemacht!</h1><p class="sub">Dein ${m.name} ist fertig.</p><div class="panel stage">${modelSVG(m)}</div>
+   <button class="brickbtn big" style="background:var(--green);--c:var(--green)" id="again">Noch was bauen</button>`;
+  document.getElementById("again").onclick=()=>go("build");confetti();speak("Super gemacht! Dein "+m.name+" ist fertig!");return;}
+ const b=m.steps[i],t=Math.min(b.w,b.d)+"x"+Math.max(b.w,b.d);
+ V.innerHTML=`<h1>${m.name}</h1>
+  <div class="dots" aria-label="Schritt ${i+1} von ${N}">${m.steps.map((_,j)=>`<i class="${j<=i?"on":""}"></i>`).join("")}</div>
+  <div class="panel stage">${modelSVG(m,i+1,i)}</div>
+  <p class="sub" style="text-align:center">Schritt ${i+1} von ${N}</p>
+  <div class="need">Nimm: ${brickIcon(t,b.c,56)} <span>${b.w*b.d} Noppen</span></div>`;
+ setBar(`<button class="brickbtn" style="background:var(--soft);--c:var(--soft)" id="prev">◀ Zurück</button>
+  <button class="brickbtn fwd" style="background:var(--green);--c:var(--green)" id="next">${i===N-1?"Fertig ✓":"Weiter ▶"}</button>`);
+ document.getElementById("prev").onclick=()=>{if(i===0){state.model=null;state.ignoreMissing=false}else state.step--;render()};
+ document.getElementById("next").onclick=()=>{state.step++;render();const nb=m.steps[state.step];if(nb)speak("Nimm einen "+CADJ[nb.c]+" Stein mit "+(nb.w*nb.d)+" Noppen")};
+}
+
+function confetti(){if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;const d=document.createElement("div");d.className="confetti";
+ const cs=Object.values(COLORS);for(let i=0;i<60;i++){const e=document.createElement("i");e.style.left=Math.random()*100+"%";e.style.background=cs[i%cs.length];e.style.animationDelay=Math.random()*.6+"s";d.appendChild(e)}
+ document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}
+
+/* Demo-Erkennung: Farben im Foto zählen und daraus Steine schätzen */
+document.getElementById("cam").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{state.photo=r.result;state.scanning=true;render();speak("Ich zähle deine Steine");const img=new Image();
+  img.onload=()=>{const c=document.createElement("canvas");c.width=60;c.height=60;const x=c.getContext("2d");x.drawImage(img,0,0,60,60);
+   const d=x.getImageData(0,0,60,60).data,cnt={};
+   for(let p=0;p<d.length;p+=4){let best=null,bd=1e9;for(const k in RGB){const q=RGB[k],dd=(d[p]-q[0])**2+(d[p+1]-q[1])**2+(d[p+2]-q[2])**2;if(dd<bd){bd=dd;best=k}}if(bd<9000)cnt[best]=(cnt[best]||0)+1}
+   const sum=Object.values(cnt).reduce((a,b)=>a+b,0)||1;inv={};
+   for(const k in cnt){const n=Math.round(cnt[k]/sum*30);for(let j=0;j<n;j++){const kk=TYPES[j%TYPES.length]+"-"+k;inv[kk]=(inv[kk]||0)+1}}
+   if(!total())inv={...SAMPLE};isSample=false;save();
+   setTimeout(()=>{state.scanning=false;state.photo=null;speak("Fertig! Ich habe "+total()+" Steine gefunden.");go("box")},1800);};
+  img.src=r.result;};r.readAsDataURL(f);e.target.value="";};
+
+go("build");
+</script>
+</body></html>
