@@ -115,11 +115,13 @@ const KPRE={b:"",p:"P",t:"T",s:"S"};
 /* Typ-Namen: "2x4" Stein, "1x4x3" hoher Stein, "P2x4" Platte, "T1x2" Fliese, "S2x4" Schräge (Lauflänge x Breite) */
 const tname=(w,d,k="b",H=1)=>KPRE[k]+Math.min(w,d)+"x"+Math.max(w,d)+(k==="b"&&H>1?"x"+H:"");
 const tkey=(w,d,c,k="b",H=1)=>tname(w,d,k,H)+"-"+c;
-function parseType(t){const k=t[0]==="P"?"p":t[0]==="T"?"t":t[0]==="S"?"s":"b";const[a,b,H]=t.replace(/^[PTS]/,"").split("x").map(Number);return{k,a,b,H:H||1};}
+const SPECIAL={RAD:{k:"w",a:2,b:2},ACH:{k:"a",a:2,b:2},FG:{k:"f",a:4,b:10}};
+const SPECIALC={RAD:"black",ACH:"gray",FG:"gray"};
+function parseType(t){if(SPECIAL[t])return{...SPECIAL[t],H:1};const k=t[0]==="P"?"p":t[0]==="T"?"t":t[0]==="S"?"s":"b";const[a,b,H]=t.replace(/^[PTS]/,"").split("x").map(Number);return{k,a,b,H:H||1};}
 const typeH=(k,H=1)=>k==="b"?H:k==="s"?1:1/3;
 const KH={b:1,p:1/3,t:1/3,s:1};
-const KWORD={b:"Stein",p:"Platte",t:"Fliese",s:"Schräge"};
-function stepType(st){if(st.k==="s"){const run=/y/.test(st.dir)?st.d:st.w,wid=/y/.test(st.dir)?st.w:st.d;return "S"+run+"x"+wid}return tname(st.w,st.d,st.k,st.H);}
+const KWORD={b:"Stein",p:"Platte",t:"Fliese",s:"Schräge",w:"Rad",a:"Radhalter",f:"Fahrgestell"};
+function stepType(st){if(st.k==="w")return "RAD";if(st.k==="a")return "ACH";if(st.k==="f")return "FG";if(st.k==="s"){const run=/y/.test(st.dir)?st.d:st.w,wid=/y/.test(st.dir)?st.w:st.d;return "S"+run+"x"+wid}return tname(st.w,st.d,st.k,st.H);}
 
 /* Bauideen: Schichten von unten nach oben; jeder Stein [x, y, Breite, Tiefe, Farbe] in Noppen */
 const MODELS=[
@@ -192,19 +194,33 @@ const MODELS=[
    [[0,0,1,4,"red","b",3],[5,0,1,4,"red","b",3]],
    [[0,0,6,4,"black","p"]],
    [[1,0,4,2,"gray","s","-y"],[1,2,4,2,"gray","s","+y"]]]},
+ {id:"kart",name:"Go-Kart",lift:.6,layers:[
+   [[0,0,2,2,"gray","a"],[4,0,2,2,"gray","a"],[1,0,0,0,"black","w","-"],[5,0,0,0,"black","w","-"],[1,2,0,0,"black","w","+"],[5,2,0,0,"black","w","+"]],
+   [[0,0,6,2,"red","p"]],
+   [[1,0,2,2,"black"],[4,0,2,2,"red","s","+x"]]]},
+ {id:"feuerauto",name:"Feuerwehrauto",lift:.6,layers:[
+   [[0,0,10,4,"gray","f"],[2,0,0,0,"black","w","-"],[8,0,0,0,"black","w","-"],[2,4,0,0,"black","w","+"],[8,4,0,0,"black","w","+"]],
+   [[0,0,6,2,"red"],[0,2,6,2,"red"],[7,0,2,4,"red"],[9,0,1,4,"red"]],
+   [[0,0,6,2,"red"],[0,2,6,2,"red"],[7,0,1,4,"red"],[8,0,1,4,"glass"]],
+   [[0,1,6,2,"gray","p"],[7,0,2,4,"red","p"]],
+   [[7,1,1,2,"blue","t"]]]},
  {id:"burg",name:"Burgturm",layers:[
    [[0,0,4,1,"gray"],[0,3,4,1,"gray"],[0,1,1,2,"gray"],[3,1,1,2,"gray"]],
    [[0,0,1,4,"gray"],[3,0,1,4,"gray"],[1,0,2,1,"gray"],[1,3,2,1,"gray"]],
    [[0,0,4,1,"gray"],[0,3,4,1,"gray"],[0,1,1,2,"gray"],[3,1,1,2,"gray"]],
    [[0,0,2,1,"gray"],[3,0,1,2,"gray"],[2,3,2,1,"gray"],[0,2,1,2,"gray"]]]},
 ];
+function wheelObj(cx,yp,side,zc){const r=.9,th=.8,y0=side==="+"?yp:yp-th;
+  return{k:"w",cx,yp,side,zc,r,th,c:"black",x:cx-r,w:2*r,y:y0,d:th,z:zc-r/1.2,h:2*r/1.2};}
 MODELS.forEach(m=>{
-  let z=0;m.steps=[];
-  m.layers.forEach(L=>{const row=L.map(b=>{const k=b[5]||"b",H=k==="b"?(b[6]||1):1;return{x:b[0],y:b[1],w:b[2],d:b[3],c:b[4],k,H,dir:k==="s"?b[6]:undefined,h:typeH(k,H),flat:k==="t",z}});
-    m.steps.push(...row.sort((a,b)=>(a.x+a.y)-(b.x+b.y)));z+=Math.max(...row.map(r=>r.h));});
+  let z=m.lift||0;m.steps=[];
+  m.layers.forEach(L=>{const row=L.map(b=>{const k=b[5]||"b";
+      if(k==="w")return wheelObj(b[0],b[1],b[6],z+.15);
+      const H=k==="b"?(b[6]||1):1;return{x:b[0],y:b[1],w:b[2],d:b[3],c:b[4],k,H,dir:k==="s"?b[6]:undefined,h:typeH(k,H),flat:k==="t",z}});
+    m.steps.push(...row.sort((a,b)=>(a.k==="w")-(b.k==="w")||(a.x+a.y)-(b.x+b.y)));z+=Math.max(...row.filter(r=>r.k!=="w").map(r=>r.h),0);});
   m.need={};m.steps.forEach(s=>{const k=stepType(s)+"-"+s.c;m.need[k]=(m.need[k]||0)+1});});
 
-const SAMPLE={"1x2-black":4,"2x6-red":2,"2x4-red":4,"1x4-red":1,"1x4-white":1,"1x2-red":8,"1x6-red":3,"1x2-white":1,"2x6-blue":2,"2x2-red":2,"2x4-white":2,"2x2-white":2,"2x2-blue":1,"2x4-yellow":2,"2x6-yellow":1,"2x2-yellow":2,"1x2-orange":1,"2x4-green":2,"2x2-green":2,"1x4-gray":6,"1x2-gray":6,"P2x6-gray":2,"1x4-blue":1,"P2x4-blue":1,"T1x4-yellow":1,"T2x4-white":1,"2x2-brown":2,"P4x4-green":1,"P2x4-green":1,"P2x4-brown":1,"1x4-brown":1,"T1x4-brown":1,"P2x2-gray":1,"1x1-black":3,"1x1-green":1,"1x1-yellow":1,"1x1-red":1,"T1x1-black":1};
+const SAMPLE={"1x2-black":4,"2x6-red":2,"2x4-red":4,"1x4-red":1,"1x4-white":1,"1x2-red":8,"1x6-red":3,"1x2-white":1,"2x6-blue":2,"2x2-red":2,"2x4-white":2,"2x2-white":2,"2x2-blue":1,"2x4-yellow":2,"2x6-yellow":1,"2x2-yellow":2,"1x2-orange":1,"2x4-green":2,"2x2-green":2,"1x4-gray":6,"1x2-gray":6,"P2x6-gray":2,"1x4-blue":1,"P2x4-blue":1,"T1x4-yellow":1,"T2x4-white":1,"2x2-brown":2,"P4x4-green":1,"P2x4-green":1,"P2x4-brown":1,"1x4-brown":1,"T1x4-brown":1,"P2x2-gray":1,"1x1-black":3,"1x1-green":1,"1x1-yellow":1,"1x1-red":1,"T1x1-black":1,"RAD-black":4,"ACH-gray":2,"P2x6-red":1,"2x2-black":1,"S2x2-red":1};
 const STORE="steinchen-inv2";
 
 /* Beispiel-Sets mit ausgedachtem Inhalt (echte Sets kommen später aus Rebrickable) */
@@ -217,7 +233,7 @@ const SETS=[
 /* Echte Sets aus Rebrickable: Lego-Teilenummern und Farb-IDs auf die Steinsorten der App abbilden */
 const PARTMAP={"3004":"1x2","3010":"1x4","3009":"1x6","3003":"2x2","3001":"2x4","2456":"2x6"};
 const COLMAP={0:"black",1:"blue",2:"green",10:"green",4:"red",14:"yellow",15:"white",25:"orange",7:"gray",8:"gray",71:"gray",72:"gray"};
-const APPVERSION="7";
+const APPVERSION="8";
 const RB="https://rebrickable.com/api/v3/lego";
 const KEYSTORE="steinchen-rbkey",REALSTORE="steinchen-realsets";
 let rbKey=(()=>{try{return localStorage.getItem(KEYSTORE)||""}catch(e){return ""}})();
@@ -233,7 +249,7 @@ async function loadRealSet(nr){
   const skipped={},unk={};
   while(url){const page=await rbGet(url);
     for(const p of page.results){if(p.is_spare)continue;
-      const t=brickType(p.part),c=colorOf(p.color);
+      const t=brickType(p.part),c=SPECIALC[t]||colorOf(p.color);
       if(t&&c){const k=t+"-"+c;parts[k]=(parts[k]||0)+p.quantity}
       else{other+=p.quantity;const g=t?"Teile in Sonderfarben":partGroup(p.part.name||"");skipped[g]=(skipped[g]||0)+p.quantity;
         const u=(p.part.name||p.part.part_num)+" · "+(p.color.name||p.color.id);unk[u]=(unk[u]||0)+p.quantity;}}
@@ -241,6 +257,9 @@ async function loadRealSet(nr){
   return {id:info.set_num,name:info.name,year:info.year,img:info.set_img_url||"",parts,other,skipped,unk,real:true};}
 /* Normaler Stein = Name genau "Brick A x B" (z. B. "Brick 1 x 3"); sonst bekannte Teilenummer */
 function brickType(part){const n=part.name||"";
+  if(/^Wheels?\b/i.test(n)&&!/cover|hub ?cap|holder|arch|steering/i.test(n))return "RAD";
+  if(/wheels? holder/i.test(n))return "ACH";
+  if(/^Vehicle (Base|Chassis)/i.test(n))return "FG";
   if(/^Brick Round 1 x 1\b(?!\s*x)/.test(n))return "1x1";
   if(/^Plate Round 1 x 1\b(?!\s*x)/.test(n))return "P1x1";
   const sl=n.match(/^(?:Brick Sloped|Slope) (\d+)°? (\d+) x (\d+)\b(?: x [\d\/]+)?(.*)$/);
@@ -256,6 +275,7 @@ function colorOf(col){if(COLMAP[col.id])return COLMAP[col.id];const n=(col.name|
     [/yellow|gold/,"yellow"],[/green|lime|olive/,"green"],[/blue|azure|turquoise|teal/,"blue"],[/gr[ae]y|silver/,"gray"],[/black/,"black"],[/white/,"white"]];
   for(const[r,c]of rules)if(r.test(n))return c;return null;}
 function partGroup(name){
+  if(/^tyre|^tire/i.test(name))return "Reifen (gehören zu den Rädern)";
   if(/minifig|^torso|^legs|^hips|^head/i.test(name))return "Figurenteile";
   if(/^plate/i.test(name))return "Platten";if(/^tile/i.test(name))return "Fliesen";
   if(/^slope|^wedge/i.test(name))return "Schrägen";if(/^brick/i.test(name))return "Spezialsteine";
@@ -286,14 +306,16 @@ function iso(bricks,opt={}){
   let mnX=1e9,mnY=1e9,mxX=-1e9,mxY=-1e9;
   all.forEach(b=>{const h=b.h||1;for(const x of[b.x,b.x+b.w])for(const y of[b.y,b.y+b.d])for(const z of[b.z,b.z+h]){const p=P(x,y,z);mnX=Math.min(mnX,p[0]);mxX=Math.max(mxX,p[0]);mnY=Math.min(mnY,p[1]-(z===b.z+h&&!b.flat?SH:0));mxY=Math.max(mxY,p[1])}});
   const pad=4,top=bricks.some(b=>b.hl)?34:0;
-  const sorted=[...bricks].sort((a,b)=>(a.z-b.z)||((a.x+a.y+(a.w+a.d)/2)-(b.x+b.y+(b.w+b.d)/2)));
+  const srt=bricks.filter(b=>b.k!=="w").sort((a,b)=>(a.z-b.z)||((a.x+a.y+(a.w+a.d)/2)-(b.x+b.y+(b.w+b.d)/2)));
+  const wh=bricks.filter(b=>b.k==="w");
+  const sorted=[...srt.filter(b=>b.z<0),...wh.filter(b=>b.side==="-"),...srt.filter(b=>b.z>=0),...wh.filter(b=>b.side!=="-")];
   let s=`<svg viewBox="${(mnX-pad).toFixed(1)} ${(mnY-pad-top).toFixed(1)} ${(mxX-mnX+2*pad).toFixed(1)} ${(mxY-mnY+2*pad+top).toFixed(1)}" ${opt.h?`style="height:${opt.h}px;width:auto"`:""} role="img" aria-label="${opt.label||"Lego-Modell"}">`;
   let arrow="";
   for(const b of sorted){
     const {x,y,z,w,d}=b,h=b.h||1,col=COLORS[b.c]||b.c;
     const edge=b.hl?"#1B2A41":(b.c==="white"?"#8F9BA8":shade(col,.62)),sw=b.hl?2.4:1;
     s+=`<g opacity="${b.o??1}">`;
-    if(b.k==="s")s+=slopeSVG(b,P,col,edge,sw,U,SH);else{
+    if(b.k==="w")s+=wheelSVG(b,P,b.hl);else if(b.k==="s")s+=slopeSVG(b,P,col,edge,sw,U,SH);else{
     s+=`<polygon points="${pts([P(x,y+d,z+h),P(x+w,y+d,z+h),P(x+w,y+d,z),P(x,y+d,z)])}" fill="${shade(col,.7)}" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="round"/>`;
     s+=`<polygon points="${pts([P(x+w,y,z+h),P(x+w,y+d,z+h),P(x+w,y+d,z),P(x+w,y,z)])}" fill="${shade(col,.85)}" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="round"/>`;
     s+=`<polygon points="${pts([P(x,y,z+h),P(x+w,y,z+h),P(x+w,y+d,z+h),P(x,y+d,z+h)])}" fill="${col}" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="round"/>`;
@@ -306,8 +328,14 @@ function iso(bricks,opt={}){
   }
   return s+arrow+"</svg>";}
 function brickIcon(type,c,h=60){const{k,a,b,H}=parseType(type);
+  if(k==="w")return iso([wheelObj(0,0,"+",.75)],{U:14,h,label:"Rad"});
   const br=k==="s"?{x:0,y:0,z:0,w:b,d:a,c,k,dir:"+y",h:1}:{x:0,y:0,z:0,w:b,d:a,c,k,h:typeH(k,H),flat:k==="t"};
   return iso([br],{U:14,h,label:`${KWORD[k]} ${a} mal ${b}, ${CNAME(c)}`});}
+/* Rad: Zylinder mit Achse quer zum Fahrzeug, Felge grau */
+function wheelSVG(b,P,hl){const disc=(yy,rad,fill,st,sw2)=>{const q=[];for(let i=0;i<24;i++){const t=i/24*Math.PI*2;q.push(P(b.cx+rad*Math.cos(t),yy,b.zc+rad/1.2*Math.sin(t)))}
+    return `<polygon points="${pts(q)}" fill="${fill}" ${st?`stroke="${st}" stroke-width="${sw2}"`:""}/>`;};
+  const y0=b.y,y1=b.y+b.th;let o="";for(let i=0;i<5;i++)o+=disc(y0+(y1-y0)*i/5,b.r,"#17191c");
+  o+=disc(y1,b.r,"#2A2D31",hl?"#1B2A41":"#111",hl?2.4:1)+disc(y1,b.r*.55,"#A0A5A9","#7D8388",1)+disc(y1,b.r*.16,"#6B7076");return o;}
 /* Schräge als konvexes Prisma: oben 1 Noppe flach, dann abfallend bis Plattenhöhe. Sichtbare Flächen per Normalen-Test. */
 function slopeSVG(b,P,col,edge,sw,U,SH){
   const ys=/y/.test(b.dir),R=ys?b.d:b.w,W=ys?b.w:b.d,hl=1/3,neg=b.dir[0]==="-";
@@ -350,10 +378,10 @@ function render(){const V=document.getElementById("view");document.getElementByI
    document.getElementById("demo").onclick=()=>{inv={...SAMPLE};isSample=true;save();speak("Fertig! Schau dir deine Steine an.");go("box")};}
  }
  else if(state.view==="box"){
-  const ord=t=>"bpts".indexOf(parseType(t).k);
+  const ord=t=>"bptswaf".indexOf(parseType(t).k);
   const keys=Object.keys(inv).filter(k=>inv[k]>0).sort((a,b)=>{const[ta,ca]=a.split("-"),[tb,cb]=b.split("-");return ord(ta)-ord(tb)||ca.localeCompare(cb)||ta.localeCompare(tb)});
   V.innerHTML=`<h1>Meine Steine</h1><p class="sub">${total()} Steine${isSample?" (Beispiel)":""}. Mit + und − kannst du korrigieren.</p>
-   <div class="grid">${keys.map(k=>{const[t,c]=k.split("-");return `<div class="tile">${brickIcon(t,c,64)}<span class="size">${(({k,a,b,H})=>(k==="b"?(H>1?"hoch ":""):KWORD[k]+" ")+a+"×"+b+(H>1?"×"+H:""))(parseType(t))}</span><div class="count">${inv[k]}</div>
+   <div class="grid">${keys.map(k=>{const[t,c]=k.split("-");return `<div class="tile">${brickIcon(t,c,64)}<span class="size">${(({k,a,b,H})=>"waf".includes(k)?KWORD[k]:(k==="b"?(H>1?"hoch ":""):KWORD[k]+" ")+a+"×"+b+(H>1?"×"+H:""))(parseType(t))}</span><div class="count">${inv[k]}</div>
     <div class="steppers"><button class="round" data-k="${k}" data-d="-1" aria-label="einen weniger">−</button><button class="round" data-k="${k}" data-d="1" aria-label="einen mehr">+</button></div></div>`}).join("")}</div>
    <button class="brickbtn" style="background:var(--blue);--c:var(--blue)" id="tosets">+ Lego-Set hinzufügen</button>
    <button class="brickbtn big" style="background:var(--green);--c:var(--green)" id="tobuild">Los, bauen!</button>`;
@@ -374,7 +402,7 @@ function render(){const V=document.getElementById("view");document.getElementByI
  }
 }
 
-function setPic(s){if(s.img)return `<img src="${s.img}" alt="${s.name}" style="width:100%;height:150px;object-fit:contain" onerror="this.replaceWith(document.createTextNode(''))">`;
+function setPic(s){const normal=Object.fromEntries(Object.entries(s.parts).filter(([k])=>!SPECIAL[k.split("-")[0]]));s={...s,parts:Object.keys(normal).length?normal:s.parts};if(s.img)return `<img src="${s.img}" alt="${s.name}" style="width:100%;height:150px;object-fit:contain" onerror="this.replaceWith(document.createTextNode(''))">`;
   if(!Object.keys(s.parts).length)return `<svg viewBox="0 0 10 10"></svg>`;const top=Object.entries(s.parts).sort((a,b)=>b[1]-a[1]).slice(0,4);
   let z=0;return iso(top.map(([key],i)=>{const[t,c]=key.split("-");const{k,a,b,H}=parseType(t);const r={x:i%2,y:0,z,w:b,d:a,c,k,dir:"+y",h:typeH(k,H),flat:k==="t"};z+=r.h;return r}),{U:14,label:s.name});}
 function doAdd(s){addSet(s,1);toast(`${s.name}: ${setCount(s)} Steine dazu!`);speak(`Super! ${setCount(s)} neue Steine aus dem ${s.name}.`);render();}
@@ -422,7 +450,7 @@ function renderSets(V){
         :"Die Set-Daten konnten nicht geladen werden. Bitte prüf die Internetverbindung und versuch es noch einmal.");}};
 }
 
-function sayBrick(b){const adj=CADJ[b.c],fem=adj==="rosa"?"rosa":adj.replace(/n$/,"");
+function sayBrick(b){if(b.k==="w")return "Nimm ein Rad";if(b.k==="a")return "Nimm einen Radhalter";if(b.k==="f")return "Nimm das Fahrgestell";const adj=CADJ[b.c],fem=adj==="rosa"?"rosa":adj.replace(/n$/,"");
   if(b.k==="t")return "Nimm eine glatte "+fem+" Fliese";
   if(b.k==="p")return "Nimm eine flache "+fem+" Platte mit "+(b.w*b.d)+" Noppen";
   if(b.k==="s")return "Nimm eine "+fem+" Schräge";
@@ -446,7 +474,7 @@ function renderSteps(V){const m=state.model,mi=missingOf(m),i=state.step,N=m.ste
   <div class="dots" aria-label="Schritt ${i+1} von ${N}">${m.steps.map((_,j)=>`<i class="${j<=i?"on":""}"></i>`).join("")}</div>
   <div class="panel stage">${modelSVG(m,i+1,i)}</div>
   <p class="sub" style="text-align:center">Schritt ${i+1} von ${N}</p>
-  <div class="need">Nimm: ${brickIcon(t,b.c,56)} <span>${b.k==="t"?"glatt, ohne Noppen":b.k==="s"?"schräg":(b.k==="p"?"flach, ":b.H>1?"hoch, ":"")+b.w*b.d+" Noppen"}</span></div>`;
+  <div class="need">Nimm: ${brickIcon(t,b.c,56)} <span>${"waf".includes(b.k)?KWORD[b.k]:b.k==="t"?"glatt, ohne Noppen":b.k==="s"?"schräg":(b.k==="p"?"flach, ":b.H>1?"hoch, ":"")+b.w*b.d+" Noppen"}</span></div>`;
  setBar(`<button class="brickbtn" style="background:var(--soft);--c:var(--soft)" id="prev">◀ Zurück</button>
   <button class="brickbtn fwd" style="background:var(--green);--c:var(--green)" id="next">${i===N-1?"Fertig ✓":"Weiter ▶"}</button>`);
  document.getElementById("prev").onclick=()=>{if(i===0){state.model=null;state.ignoreMissing=false}else state.step--;render()};
